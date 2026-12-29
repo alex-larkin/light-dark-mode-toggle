@@ -340,7 +340,7 @@ namespace LightDarkToggle.UI
             }));
         }
 
-        // Renewing the Start menu entry holds this thread for up to about 14 seconds, and as long again if
+        // Renewing the Start menu entry holds this thread for up to about 22 seconds, and as long again if
         // the changes then have to be undone.
         private void RunPrimary()
         {

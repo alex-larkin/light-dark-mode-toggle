@@ -127,8 +127,9 @@ namespace LightDarkToggle.Core
         /// <summary>
         /// The longest to wait, after a deletion, for Windows to let go of the deleted entry's keys. It takes
         /// longer than usual while Explorer is busy, and it would then drop the keys of a new entry too.
+        /// Writing the accent keeps it busy for about 10 s, and longer just after "Try it" has done so.
         /// </summary>
-        public TimeSpan KeysReleaseLimit { get; set; } = TimeSpan.FromSeconds(12);
+        public TimeSpan KeysReleaseLimit { get; set; } = TimeSpan.FromSeconds(20);
 
         /// <summary>
         /// How long after creating the Start menu entry to change the theme, which keeps Explorer busy.
@@ -189,23 +190,39 @@ namespace LightDarkToggle.Core
                 : InstallState.RunningIsOlder;
         }
 
-        public void Install(string sourceExe, Settings settings, HotKey hotKey) =>
-            Put(sourceExe, settings, hotKey, createDesktopIcon: true, restoreAccent: settings.AccentColor == null);
+        /// <param name="beforeTheme">
+        /// Runs once the Start menu entry has settled, directly before the first theme write here. A failure
+        /// puts the theme back as this left it. For <see cref="Save"/> and <see cref="Update"/> too.
+        /// </param>
+        /// <param name="windowsColor">
+        /// With the Windows color chosen, the color for the icon, which is worked out before
+        /// <paramref name="beforeTheme"/> runs. Give it if the theme cannot tell yet; null to read the theme.
+        /// </param>
+        public void Install(
+            string sourceExe, Settings settings, HotKey hotKey, Action? beforeTheme = null,
+            Rgb? windowsColor = null) => Put(
+            sourceExe, settings, hotKey, createDesktopIcon: true, restoreAccent: settings.AccentColor == null,
+            beforeTheme, windowsColor);
 
-        public void Save(Settings settings, HotKey hotKey)
+        public void Save(Settings settings, HotKey hotKey, Action? beforeTheme = null, Rgb? windowsColor = null)
         {
             RequireInstalled();
-            Put(null, settings, hotKey, createDesktopIcon: false, restoreAccent: settings.AccentColor == null);
+            Put(
+                null, settings, hotKey, createDesktopIcon: false, restoreAccent: settings.AccentColor == null,
+                beforeTheme, windowsColor);
         }
 
-        public void Update(string sourceExe, Settings settings, HotKey hotKey)
+        public void Update(
+            string sourceExe, Settings settings, HotKey hotKey, Action? beforeTheme = null, Rgb? windowsColor = null)
         {
             RequireInstalled();
 
             // An update keeps the settings, so the original accent comes back only if "windows" is new.
             var newlyWindows = settings.AccentColor == null
                 && SettingsFile.Read(paths.SettingsPath).Settings?.AccentColor != null;
-            Put(sourceExe, settings, hotKey, createDesktopIcon: false, restoreAccent: newlyWindows);
+            Put(
+                sourceExe, settings, hotKey, createDesktopIcon: false, restoreAccent: newlyWindows, beforeTheme,
+                windowsColor);
         }
 
         /// <summary>
@@ -282,13 +299,16 @@ namespace LightDarkToggle.Core
 
         // What Install, Save and Update share, with the undoing. sourceExe is null for a save.
         private void Put(
-            string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent) =>
-            theme.AsOneChange(() => Write(sourceExe, settings, hotKey, createDesktopIcon, restoreAccent));
+            string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent,
+            Action? beforeTheme, Rgb? windowsColor) => theme.AsOneChange(() => Write(
+                sourceExe, settings, hotKey, createDesktopIcon, restoreAccent, beforeTheme, windowsColor));
 
         private void Write(
-            string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent)
+            string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent,
+            Action? beforeTheme, Rgb? windowsColor)
         {
             var color = settings.AccentColor
+                ?? windowsColor
                 ?? (restoreAccent ? applier.AccentAfterRestore() : theme.Accent)
                 ?? DefaultIconColor;
             var icon = Path.Combine(paths.DataFolder, $"icon-{color.ToHex().Substring(1)}.ico");
@@ -312,8 +332,8 @@ namespace LightDarkToggle.Core
                 WriteToggleIcon(color, rollback);
 
                 // The Start menu entry holds the keys. If it has to change, it is deleted here and created
-                // again before the first theme write, which keeps Explorer too busy to handle the deletion
-                // in time. The other work is done during the wait.
+                // again before the first theme write, beforeTheme's included: writing the theme keeps
+                // Explorer too busy to handle the deletion in time. The other work is done during the wait.
                 var entry = NewShortcut(paths.ToggleShortcut, ToggleArgument, paths.ToggleIcon, hotKey);
                 var renew = !IsAlready(entry);
                 if (renew)
@@ -337,6 +357,7 @@ namespace LightDarkToggle.Core
                     CreateEntry(entry);
                 }
 
+                beforeTheme?.Invoke();
                 rollback.KeepTheme(theme, store);
                 if (restoreAccent)
                 {
@@ -474,6 +495,7 @@ namespace LightDarkToggle.Core
             shortcuts.Write(entry);
             RememberKeys(null);
             LetKeysSettle();
+            ForgetDeletion();
         }
 
         // Its keys have to work again, so it is renewed the same way. The theme has been put back by now,
@@ -497,6 +519,7 @@ namespace LightDarkToggle.Core
 
             RememberKeys(null);
             LetKeysSettle();
+            ForgetDeletion();
         }
 
         private void DeleteEntry()
@@ -508,6 +531,13 @@ namespace LightDarkToggle.Core
                 sinceEntryDeleted = Stopwatch.StartNew();
                 deletedKeys = keys;
             }
+        }
+
+        // The new entry has settled, so a later save must not wait for the deletion before it.
+        private void ForgetDeletion()
+        {
+            sinceEntryDeleted = null;
+            deletedKeys = null;
         }
 
         // After a deletion: the shortest wait, then until Windows has let go of the old keys, which shows

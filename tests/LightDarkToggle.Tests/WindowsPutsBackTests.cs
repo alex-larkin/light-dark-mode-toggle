@@ -108,7 +108,12 @@ namespace LightDarkToggle.Tests
             };
 
             Then(box, () => Assert.False(model.Primary()));
-            AssertRed(box);
+            // A failure before the theme writes leaves the tried color for closing to put back.
+            if (themeFails)
+            {
+                AssertRed(box);
+            }
+
             AssertBackupHoldsRed(box);
             Then(box, model.Closing);
 

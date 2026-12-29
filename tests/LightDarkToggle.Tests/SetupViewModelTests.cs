@@ -320,7 +320,8 @@ namespace LightDarkToggle.Tests
 
             Assert.False(model.Primary());
 
-            Assert.Equal(RedColor, box.Windows.Theme.Accent);
+            // It failed before the tried color had to make way.
+            Assert.Equal(BlueColor, box.Windows.Theme.Accent);
             Assert.True(box.Windows.Theme.IsDark);
             Assert.Equal(announced + 1, box.Windows.Broadcaster.Count);
 
@@ -350,6 +351,122 @@ namespace LightDarkToggle.Tests
             model.Closing();
 
             Assert.Equal(installed, box.Windows.Registry.Dump());
+        });
+
+        // Writing the theme keeps Explorer too busy to handle the entry being renewed.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void After_a_try_no_theme_value_is_written_before_the_entry_has_settled(bool installed) => Run(box =>
+        {
+            if (installed)
+            {
+                Install(box, BlueColor);
+            }
+
+            var steps = new List<string>();
+            var model = Model(box, installer: InstallerTests.Watched(box, steps));
+            model.PickColor(GreenColor);
+            model.TryIt();
+            model.SetHotKey(Keys(ctrl: true, alt: true, shift: false, 'J'));
+            steps.Clear();
+
+            Assert.True(model.Primary());
+
+            Assert.Equal(
+                installed
+                    ? new[] { "wait 60 without entry", "wait 2 with entry", "theme" }
+                    : new[] { "wait 2 with entry", "theme" },
+                steps);
+            Assert.Equal(GreenColor, box.Windows.Theme.Accent);
+        });
+
+        [Fact]
+        public void Installing_the_Windows_color_after_a_try_gives_the_icon_and_accent_the_original_one() => Run(box =>
+        {
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            model.UseWindowsColor();
+
+            Assert.True(model.Primary());
+
+            AssertColor(box, RedColor);
+            Assert.Equal(FakeWindows.Red, box.Windows.Store.Load()?[ThemeKeys.AccentColor]?.Value);
+        });
+
+        [Fact]
+        public void Saving_after_a_try_gives_the_icon_a_color_picked_in_Windows_before_it() => Run(box =>
+        {
+            Install(box, GreenColor);
+            box.Windows.Theme.WriteAccent(Purple);
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            model.UseWindowsColor();
+
+            Assert.True(model.Primary());
+
+            AssertColor(box, Purple);
+            Assert.Equal(FakeWindows.Red, box.Windows.Store.Load()?[ThemeKeys.AccentColor]?.Value);
+        });
+
+        [Fact]
+        public void Updating_with_the_Windows_color_after_a_try_does_not_give_the_icon_the_tried_one() => Run(box =>
+        {
+            box.Installer().Install(box.Source, Chosen(null), HotKey.Default);
+            var model = Model(box, version: Newer);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            model.UseWindowsColor();
+
+            Assert.True(model.Primary());
+
+            AssertColor(box, RedColor);
+        });
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void Closing_after_a_failure_brings_the_original_back(bool installed, bool afterTheColors) => Run(box =>
+        {
+            if (installed)
+            {
+                Install(box, BlueColor);
+            }
+
+            var original = installed ? BlueColor : RedColor;
+            var before = box.Windows.Registry.Dump();
+            var model = Model(box);
+            model.PickColor(GreenColor);
+            model.TryIt();
+            model.SetHotKey(Keys(ctrl: true, alt: true, shift: false, 'J'));
+            if (afterTheColors)
+            {
+                // The second write of this value is the installer's own; the first puts the colors back.
+                var writes = 0;
+                box.Windows.Registry.Writing = (key, name) =>
+                {
+                    if (name == "StartColorMenu" && ++writes == 2)
+                    {
+                        throw new IOException("Fake failure on " + name);
+                    }
+                };
+            }
+            else
+            {
+                box.Shortcuts.Reset(failingWrite: 1);
+            }
+
+            Assert.False(model.Primary());
+
+            Assert.Equal(afterTheColors ? original : GreenColor, box.Windows.Theme.Accent);
+
+            model.Closing();
+
+            Assert.Equal(before, box.Windows.Registry.Dump());
         });
 
         [Fact]
@@ -795,9 +912,17 @@ namespace LightDarkToggle.Tests
 
         private static SetupViewModel Model(
             InstallSandbox box, FakeHotKeyProbe? probe = null, Version? version = null,
-            Func<Action, bool>? inTurn = null) => new SetupViewModel(
-            box.Installer(version), probe ?? new FakeHotKeyProbe(), box.Paths, box.Windows.Theme, box.Windows.Store,
-            version ?? Running, box.Source, box.Log, inTurn);
+            Func<Action, bool>? inTurn = null, Installer? installer = null) => new SetupViewModel(
+            installer ?? box.Installer(version), probe ?? new FakeHotKeyProbe(), box.Paths, box.Windows.Theme,
+            box.Windows.Store, version ?? Running, box.Source, box.Log, inTurn);
+
+        // The accent on screen, and the color of both kinds of icon.
+        private static void AssertColor(InstallSandbox box, Rgb color)
+        {
+            Assert.Equal(color, box.Windows.Theme.Accent);
+            Assert.Equal(color.ToHex(), File.ReadAllText(box.Paths.ToggleIcon));
+            Assert.Equal(box.Icon(color), box.Shortcuts.Read(box.Paths.SettingsShortcut)!.IconPath);
+        }
 
         private static void Install(InstallSandbox box, Rgb color) =>
             box.Installer().Install(box.Source, Chosen(color), HotKey.Default);

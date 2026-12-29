@@ -603,7 +603,7 @@ namespace LightDarkToggle.Tests
             Assert.Equal(TimeSpan.FromSeconds(5), installer.LockedFileWait);
             Assert.Equal(TimeSpan.FromSeconds(20), Core.Installer.UnattendedFileWait);
             Assert.Equal(TimeSpan.FromSeconds(3), installer.ShortcutRenewalWait);
-            Assert.Equal(TimeSpan.FromSeconds(12), installer.KeysReleaseLimit);
+            Assert.Equal(TimeSpan.FromSeconds(20), installer.KeysReleaseLimit);
             Assert.Equal(TimeSpan.FromSeconds(2), installer.ShortcutSettleWait);
         });
 
@@ -812,7 +812,7 @@ namespace LightDarkToggle.Tests
 
             Timed(box, pauses.Add).Save(Chosen(BlueColor), OtherKeys);
 
-            Assert.InRange(pauses.Sum(pause => pause.TotalSeconds), 13.5, 14.5); // at most 12 s, then 2 s
+            Assert.InRange(pauses.Sum(pause => pause.TotalSeconds), 21.5, 22.5); // at most 20 s, then 2 s
             Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
             Assert.Contains("still", Assert.Single(box.Log.Errors));
         });
@@ -826,7 +826,7 @@ namespace LightDarkToggle.Tests
 
             Timed(box, pauses.Add).Save(Chosen(BlueColor), OtherKeys);
 
-            Assert.InRange(pauses.Sum(pause => pause.TotalSeconds), 13.5, 14.5);
+            Assert.InRange(pauses.Sum(pause => pause.TotalSeconds), 21.5, 22.5);
             Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
             Assert.Single(box.Log.Errors);
         });
@@ -884,8 +884,17 @@ namespace LightDarkToggle.Tests
             box.Windows.Registry.Writing = (key, name) =>
             {
                 watch(key, name);
-                fail(key, name);
+                try
+                {
+                    fail(key, name);
+                }
+                catch (IOException)
+                {
+                    steps.Add("failed"); // so that the writes that undo count as a run of their own
+                    throw;
+                }
             };
+            var asked = Asked(box);
             box.Told.Clear();
 
             Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), newKeys ? OtherKeys : Keys));
@@ -900,11 +909,13 @@ namespace LightDarkToggle.Tests
                 newKeys
                     ? new[]
                     {
-                        "wait 60 without entry", "wait 2 with entry", "theme",
+                        "wait 60 without entry", "wait 2 with entry", "theme", "failed", "theme",
                         "wait 60 without entry", "wait 2 with entry",
                     }
-                    : new[] { "theme" },
+                    : new[] { "theme", "failed", "theme" },
                 steps);
+            // The keys of the entry deleted to renew it, then those of the one deleted to undo that.
+            Assert.Equal(newKeys ? new[] { Keys, OtherKeys } : new HotKey[0], asked);
         });
 
         // As when the process is ended during the wait, and the app is run again.
@@ -944,8 +955,13 @@ namespace LightDarkToggle.Tests
                     pauses.Add(pause);
                     Assert.False(File.Exists(box.Paths.ToggleShortcut));
                 });
+                var asked = Asked(box);
 
                 Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), OtherKeys));
+
+                Assert.NotEmpty(asked);
+                Assert.All(asked, keys => Assert.Equal(Keys, keys));
+                Assert.Equal(Keys, box.Installer().InstalledHotKey);
 
                 AssertAlmostTheWholeWait(pauses.Last()); // the settle wait is zero in the sandbox
                 Assert.Equal(Path.GetFileName(box.Paths.ToggleShortcut), box.Shortcuts.Written.Last());
@@ -983,16 +999,43 @@ namespace LightDarkToggle.Tests
         {
             var pauses = new List<TimeSpan>();
             var installer = Waiting(box, pauses.Add);
-            box.Shortcuts.Reset(failingWrite: 0);
-            installer.Install(box.Source, Chosen(BlueColor), Keys);
             box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "StartColorMenu");
-            Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), OtherKeys));
-            File.Delete(box.Paths.ToggleShortcut);
+            Assert.Throws<IOException>(() => installer.Install(box.Source, Chosen(BlueColor), Keys));
+            Assert.False(File.Exists(box.Paths.ToggleShortcut));
+            pauses.Clear();
+            var asked = Asked(box);
+
+            installer.Install(box.Source, Chosen(BlueColor), Keys);
+
+            AssertAlmostTheWholeWait(Assert.Single(pauses));
+            Assert.Equal(new[] { Keys }, asked);
+        });
+
+        // Or a later save in the same window would wait for a deletion that is long over.
+        [Theory]
+        [InlineData(false)] // the new entry
+        [InlineData(true)] // the old one, put back
+        public void A_deletion_is_forgotten_once_an_entry_has_settled(bool failed) => Run(box =>
+        {
+            Old(box);
+            var pauses = new List<TimeSpan>();
+            var installer = Waiting(box, pauses.Add);
+            if (failed)
+            {
+                box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "StartColorMenu");
+                Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), OtherKeys));
+            }
+            else
+            {
+                installer.Save(Chosen(GreenColor), OtherKeys);
+            }
+
+            File.Delete(box.Paths.ToggleShortcut); // as by hand, long after
             pauses.Clear();
 
             installer.Save(Chosen(BlueColor), Keys);
 
-            AssertAlmostTheWholeWait(Assert.Single(pauses));
+            Assert.Empty(pauses); // the settle wait is zero in the sandbox
         });
 
         private static HotKey OtherKeys =>
@@ -1020,8 +1063,20 @@ namespace LightDarkToggle.Tests
             return installer;
         }
 
-        // Records each wait, in whole seconds, and the first write of the theme.
-        private static Installer Watched(InstallSandbox box, List<string> steps)
+        // The keys Windows is asked about, in order. It has let go of them all.
+        private static List<HotKey> Asked(InstallSandbox box)
+        {
+            var asked = new List<HotKey>();
+            box.Probe.Answer = keys =>
+            {
+                asked.Add(keys);
+                return false;
+            };
+            return asked;
+        }
+
+        // Records each wait, in whole seconds, and each run of theme writes.
+        internal static Installer Watched(InstallSandbox box, List<string> steps)
         {
             var installer = Timed(box, pause => steps.Add(
                 $"wait {Math.Round(pause.TotalSeconds)} " +
@@ -1029,7 +1084,7 @@ namespace LightDarkToggle.Tests
             installer.ShortcutRenewalWait = TimeSpan.FromMinutes(1);
             box.Windows.Registry.Writing = (key, name) =>
             {
-                if (key != ThemeKeys.App && key != UninstallKey && !steps.Contains("theme"))
+                if (key != ThemeKeys.App && key != UninstallKey && steps.LastOrDefault() != "theme")
                 {
                     steps.Add("theme");
                 }
