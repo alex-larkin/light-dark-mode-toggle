@@ -96,13 +96,13 @@ namespace LightDarkToggle.UI
             isUpdate = state == InstallState.RunningIsNewer;
             isExpanded = isInstalled;
 
-            var settings = (isInstalled ? ReadSettings() : null) ?? Settings.FirstRun(theme);
+            var settings = (isInstalled ? ReadSettings() : LeftoverSettings()) ?? Settings.FirstRun(theme);
             chosenColor = settings.AccentColor;
             useInDark = settings.DarkModeUseAccent;
             useInLight = settings.LightModeUseAccent;
             windowsColor = WindowsColor();
 
-            installedHotKey = isInstalled ? installer.InstalledHotKey : null;
+            installedHotKey = isInstalled ? installer.InstalledHotKey : installer.KeptHotKey;
             hotKey = installedHotKey ?? HotKey.Default;
             CheckKeys();
         }
@@ -401,6 +401,21 @@ namespace LightDarkToggle.UI
             }
         }
 
+        // Valid settings left from an earlier installation; null otherwise, without a message, as there is
+        // nothing for the person to put right before installing.
+        private Settings? LeftoverSettings()
+        {
+            try
+            {
+                return SettingsFile.Read(paths.SettingsPath).Settings;
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not read the settings file.", e);
+                return null;
+            }
+        }
+
         // Updates what is said about the keys. False if they are taken.
         private bool CheckKeys()
         {
@@ -408,7 +423,7 @@ namespace LightDarkToggle.UI
             string? note = null;
             try
             {
-                // Windows itself may hold the installed keys for the app, so they are not checked.
+                // Windows itself may hold the keys on the app's own Start menu entry, so they are not checked.
                 if (installedHotKey?.ToShellValue() != hotKey.ToShellValue())
                 {
                     var ours = new[] { paths.ToggleShortcut, paths.SettingsShortcut, paths.DesktopShortcut };

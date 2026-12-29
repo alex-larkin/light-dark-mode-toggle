@@ -102,6 +102,10 @@ strings:
     context: "A message box shown when uninstalling finished but part of the app is still there. Use the names Windows Settings itself shows in that language."
     eng: "Light Dark Toggle could not be removed completely. Uninstall it again from Windows Settings > Apps > Installed apps."
     spa: "No se pudo quitar Light Dark Toggle por completo. Vuelva a desinstalarlo desde Configuración de Windows > Aplicaciones > Aplicaciones instaladas."
+  error_uninstall_entry:
+    context: "A message box shown when the app was removed but Windows still lists it as installed. Use the names Windows Settings itself shows in that language, and the Install button's text."
+    eng: "Light Dark Toggle was removed, but Windows still lists it in Installed apps. To clear that entry, run the app you downloaded again, click \"Install\", and then uninstall it."
+    spa: "Se quitó Light Dark Toggle, pero Windows todavía lo muestra en las aplicaciones instaladas. Para quitar esa entrada, vuelva a ejecutar la aplicación que descargó, haga clic en «Instalar» y luego desinstálela."
   error_uninstall_colors:
     context: "A message box shown when the app was uninstalled but the colors Windows had before it could not be restored. Use the names Windows Settings itself shows in that language."
     eng: "Light Dark Toggle was removed, but your original colors could not be put back. You can choose them in Windows Settings > Personalization > Colors."

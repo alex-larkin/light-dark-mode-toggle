@@ -507,6 +507,45 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
+        public void Settings_and_keys_left_from_an_earlier_installation_are_offered() => Run(box =>
+        {
+            var keys = Keys(ctrl: true, alt: false, shift: true, 'J');
+            box.Installer().Install(box.Source, new Settings(BlueColor, false, true), keys);
+            File.Delete(box.Paths.ExePath);
+            // Windows still holds the keys for the app's own shortcut.
+            var probe = new FakeHotKeyProbe { Registered = true };
+
+            var model = Model(box, probe);
+
+            Assert.False(model.IsInstalled);
+            Assert.Equal(BlueColor, model.ChosenColor);
+            Assert.False(model.UseInDark);
+            Assert.True(model.UseInLight);
+            Assert.Equal(keys, model.HotKey);
+            Assert.Null(model.Message);
+            Assert.True(model.Primary());
+            Assert.Equal(keys, box.Installer().InstalledHotKey);
+        });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void A_leftover_settings_file_that_cannot_be_used_gives_the_first_run_choices(bool locked) => Run(box =>
+        {
+            Directory.CreateDirectory(box.Paths.SettingsFolder);
+            File.WriteAllText(box.Paths.SettingsPath, "accent_color: bluish\n");
+            using var held = locked
+                ? new FileStream(box.Paths.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None)
+                : null;
+
+            var model = Model(box);
+
+            Assert.Null(model.ChosenColor);
+            Assert.False(model.UseInDark);
+            Assert.Null(model.Message);
+        });
+
+        [Fact]
         public void Installed_opens_expanded_with_save() => Run(box =>
         {
             box.Installer().Install(

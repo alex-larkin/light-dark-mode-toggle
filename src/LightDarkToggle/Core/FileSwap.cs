@@ -9,10 +9,11 @@ using System.Linq;
 namespace LightDarkToggle.Core
 {
     /// <summary>Replaces a file in one step, so that a failure never leaves half a file.</summary>
-    internal static class FileSwap
+    public static class FileSwap
     {
         /// <summary>Writes a temporary file beside the target, named by adding ".tmp", and swaps it in.</summary>
-        public static void Replace(string path, Action<Stream> write)
+        /// <param name="swap">Runs the swap itself, so that it can be tried again.</param>
+        public static void Replace(string path, Action<Stream> write, Action<Action>? swap = null)
         {
             var temporary = path + ".tmp";
             try
@@ -22,18 +23,31 @@ namespace LightDarkToggle.Core
                     write(stream);
                 }
 
-                if (File.Exists(path))
+                (swap ?? (step => step()))(() =>
                 {
-                    File.Replace(temporary, path, null);
-                }
-                else
-                {
-                    File.Move(temporary, path);
-                }
+                    if (File.Exists(path))
+                    {
+                        File.Replace(temporary, path, null);
+                    }
+                    else
+                    {
+                        File.Move(temporary, path);
+                    }
+                });
             }
-            finally
+            catch (Exception)
             {
-                File.Delete(temporary);
+                // After a swap there is nothing left to delete.
+                try
+                {
+                    File.Delete(temporary);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    // The first error says what went wrong.
+                }
+
+                throw;
             }
         }
 

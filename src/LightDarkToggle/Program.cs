@@ -256,9 +256,7 @@ namespace LightDarkToggle
                     return 0;
                 }
 
-                problem = !ran ? "error_uninstall_failed"
-                    : result == UninstallResult.AppRemains ? "error_uninstall_incomplete"
-                    : "error_uninstall_colors";
+                problem = !ran ? "error_uninstall_failed" : Installer.ProblemId(result);
             }
             catch (InstallException e)
             {

@@ -29,8 +29,9 @@ namespace LightDarkToggle.Core
             }
 
             var installed = state != InstallState.NotInstalled;
-            var settings = (installed ? file.Settings : null) ?? Settings.FirstRun(theme);
-            var keys = installed ? installer.InstalledHotKey : null;
+            // Settings and keys left from an earlier installation are used too.
+            var settings = file.Settings ?? Settings.FirstRun(theme);
+            var keys = installed ? installer.InstalledHotKey : installer.KeptHotKey;
             if (keys == null)
             {
                 keys = HotKey.Default;

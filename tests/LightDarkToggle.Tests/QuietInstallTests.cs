@@ -41,6 +41,35 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
+        public void Keeps_the_settings_and_keys_left_from_an_earlier_installation() => InstallSandbox.Run(box =>
+        {
+            Assert.True(HotKey.TryCreate(true, true, false, 'J', out var keys));
+            box.Installer().Install(box.Source, Chosen(Green), keys);
+            // As when antivirus software removed it.
+            File.Delete(box.Paths.ExePath);
+            var settings = File.ReadAllText(box.Paths.SettingsPath);
+            probe.UsedBy = "Something"; // only matters when the default keys would be used
+
+            Assert.True(Quietly(box));
+
+            Assert.Equal(settings, File.ReadAllText(box.Paths.SettingsPath));
+            Assert.Equal(keys, box.Installer().InstalledHotKey);
+            Assert.True(File.Exists(box.Icon(Green)));
+        });
+
+        [Fact]
+        public void Takes_no_keys_from_a_shortcut_to_something_else() => InstallSandbox.Run(box =>
+        {
+            Assert.True(HotKey.TryCreate(true, true, false, 'J', out var keys));
+            box.Shortcuts.Write(
+                new Shortcut { Path = box.Paths.ToggleShortcut, Target = @"C:\other.exe", HotKey = keys });
+
+            Assert.True(Quietly(box));
+
+            Assert.Equal(HotKey.Default, box.Installer().InstalledHotKey);
+        });
+
+        [Fact]
         public void Refuses_taken_keys() => Refused(box => probe.UsedBy = "Mi Programa", "Mi Programa");
 
         [Fact]

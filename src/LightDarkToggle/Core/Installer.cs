@@ -5,6 +5,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
@@ -24,11 +25,14 @@ namespace LightDarkToggle.Core
     {
         Finished,
 
-        /// <summary>The exe or the installed apps entry is still there, so uninstalling can be run again.</summary>
+        /// <summary>The exe is still there, and so is the installed apps entry, so uninstalling can be run again.</summary>
         AppRemains,
 
         /// <summary>The app is gone, but the original colors could not be put back. Their backup is kept.</summary>
         ColorsNotRestored,
+
+        /// <summary>The exe is gone, but the installed apps entry is still there.</summary>
+        EntryRemains,
     }
 
     /// <summary>Something the user can put right; <see cref="StringId"/> says what.</summary>
@@ -48,14 +52,15 @@ namespace LightDarkToggle.Core
     public sealed class Installer
     {
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkToggle";
+        private const string DisplayName = "DisplayName";
         private const string DisplayVersion = "DisplayVersion";
         private const string ToggleArgument = "--toggle";
         private const string SettingsArgument = "--settings";
 
         private static readonly Rgb DefaultIconColor = new Rgb(0x00, 0x78, 0xD7);
 
-        // The names this app gives its icons; anything else in the folder is someone else's.
-        private static readonly Regex IconName = new Regex(@"^icon-[0-9A-F]{6}\.ico$", RegexOptions.IgnoreCase);
+        // The names this app gives its icons, and the temporary file of one being written; anything else in the folder is someone else's.
+        private static readonly Regex IconName = new Regex(@"^icon-[0-9A-F]{6}\.ico(\.tmp)?$", RegexOptions.IgnoreCase);
 
         private static readonly string[] Guides = { "guide-eng.pdf", "guide-spa.pdf" };
 
@@ -91,12 +96,38 @@ namespace LightDarkToggle.Core
         /// <summary>How long to wait for a closing program or antivirus to let go of the exe.</summary>
         public TimeSpan LockedFileWait { get; set; } = TimeSpan.FromSeconds(5);
 
+        /// <summary>
+        /// Runs once the new exe is written beside the old one, with its path, before it is swapped in. Tests
+        /// stand in for antivirus software here.
+        /// </summary>
+        public Action<string> ExeWritten { get; set; } = _ => { };
+
         /// <summary>The keys on the Start menu entry; null if there are none to read.</summary>
         public HotKey? InstalledHotKey => shortcuts.Read(paths.ToggleShortcut)?.HotKey;
 
+        /// <summary>
+        /// The keys on a Start menu entry left from an earlier installation; null unless it still points to
+        /// the app.
+        /// </summary>
+        public HotKey? KeptHotKey =>
+            shortcuts.Read(paths.ToggleShortcut) is Shortcut left
+            && string.Equals(left.Target, paths.ExePath, StringComparison.OrdinalIgnoreCase)
+                ? left.HotKey
+                : null;
+
+        /// <summary>The message for an uninstall that did not finish.</summary>
+        public static string ProblemId(UninstallResult result) => result switch
+        {
+            UninstallResult.AppRemains => "error_uninstall_incomplete",
+            UninstallResult.EntryRemains => "error_uninstall_entry",
+            _ => "error_uninstall_colors",
+        };
+
         public InstallState State(Version running)
         {
-            if (!File.Exists(paths.ExePath))
+            // An exe with neither entry is left from a first install that was cut off.
+            if (!File.Exists(paths.ExePath)
+                || (!File.Exists(paths.ToggleShortcut) && !File.Exists(paths.SettingsShortcut) && !HasUninstallEntry()))
             {
                 return InstallState.NotInstalled;
             }
@@ -139,6 +170,7 @@ namespace LightDarkToggle.Core
         /// </summary>
         public UninstallResult Uninstall()
         {
+            MakeWritable(paths.ExePath);
             if (!WaitUntilFree(paths.ExePath))
             {
                 throw new InstallException("error_app_is_open");
@@ -174,10 +206,14 @@ namespace LightDarkToggle.Core
             RemoveIfEmpty(paths.SettingsFolder);
 
             // Last, and only once the exe is gone, so that an unfinished uninstall can be run again.
-            if (File.Exists(paths.ExePath)
-                || !BestEffort("remove the installed apps entry", () => registry.DeleteKey(UninstallKey)))
+            if (File.Exists(paths.ExePath))
             {
                 return UninstallResult.AppRemains;
+            }
+
+            if (!BestEffort("remove the installed apps entry", () => registry.DeleteKey(UninstallKey)))
+            {
+                return UninstallResult.EntryRemains;
             }
 
             return restored ? UninstallResult.Finished : UninstallResult.ColorsNotRestored;
@@ -261,6 +297,7 @@ namespace LightDarkToggle.Core
                 return;
             }
 
+            MakeWritable(paths.ExePath);
             if (!WaitUntilFree(paths.ExePath))
             {
                 throw new InstallException("error_app_is_open");
@@ -269,7 +306,16 @@ namespace LightDarkToggle.Core
             rollback.CreateFolder(paths.ProgramFolder);
             rollback.KeepFile(paths.ExePath);
             using var source = File.OpenRead(sourceExe);
-            FileSwap.Replace(paths.ExePath, source.CopyTo);
+            FileSwap.Replace(paths.ExePath, source.CopyTo, swap: step =>
+            {
+                ExeWritten(paths.ExePath + ".tmp");
+
+                // Antivirus software may be scanning the new file.
+                if (Retry(step) is Exception e)
+                {
+                    ExceptionDispatchInfo.Capture(e).Throw();
+                }
+            });
         }
 
         private void WriteShortcut(Rollback rollback, string path, string argument, string icon, HotKey? hotKey)
@@ -306,7 +352,7 @@ namespace LightDarkToggle.Core
             var command = $"\"{paths.ExePath}\" --uninstall";
             var values = new[]
             {
-                (Name: "DisplayName", Entry: Text("Light Dark Toggle")),
+                (Name: DisplayName, Entry: Text("Light Dark Toggle")),
                 (Name: DisplayVersion, Entry: Text(version.ToString())),
                 (Name: "DisplayIcon", Entry: Text(paths.ExePath)),
                 (Name: "Publisher", Entry: Text("SIL Global")),
@@ -336,6 +382,34 @@ namespace LightDarkToggle.Core
                 return null;
             }
         }
+
+        // True when it cannot be told, so that an installation is not taken for none.
+        private bool HasUninstallEntry()
+        {
+            try
+            {
+                return registry.Get(UninstallKey, DisplayName) != null
+                    || registry.Get(UninstallKey, DisplayVersion) != null;
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not read the installed apps entry.", e);
+                return true;
+            }
+        }
+
+        // A read-only mark would keep the app's own exe from being replaced or removed.
+        private void MakeWritable(string path) => BestEffort("clear the read-only mark on " + path, () =>
+        {
+            if (File.Exists(path))
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReadOnly) != 0)
+                {
+                    File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+                }
+            }
+        });
 
         // False if the original accent could not be put back.
         private bool RestoreTheme()
@@ -401,7 +475,7 @@ namespace LightDarkToggle.Core
                 return;
             }
 
-            foreach (var file in Directory.GetFiles(paths.DataFolder, "icon-*.ico"))
+            foreach (var file in Directory.GetFiles(paths.DataFolder, "icon-*"))
             {
                 if (IconName.IsMatch(Path.GetFileName(file)) && (keep == null || !SamePath(file, keep)))
                 {

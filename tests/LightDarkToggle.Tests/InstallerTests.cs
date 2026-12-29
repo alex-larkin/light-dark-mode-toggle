@@ -5,6 +5,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using LightDarkToggle.Core;
 using Xunit;
 using LightDarkToggle.Tests.Fakes;
@@ -498,15 +499,133 @@ namespace LightDarkToggle.Tests
             Assert.Null(box.Windows.Registry.Get(UninstallKey, "DisplayName"));
         });
 
-        [Fact]
-        public void Uninstall_that_cannot_remove_the_entry_says_the_app_remains() => Run(box =>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Uninstall_that_removes_the_exe_but_not_the_entry_says_so(bool colorsFailToo) => Run(box =>
         {
             Old(box);
             box.Windows.Registry.FailingKey = UninstallKey;
+            if (colorsFailToo)
+            {
+                box.Windows.Registry.Writing = FailAlways(FakeWindows.Accent, "AccentPalette");
+            }
 
-            Assert.Equal(UninstallResult.AppRemains, box.Installer().Uninstall());
+            Assert.Equal(UninstallResult.EntryRemains, box.Installer().Uninstall());
 
             Assert.False(File.Exists(box.Paths.ExePath));
+        });
+
+        [Theory]
+        [InlineData(UninstallResult.AppRemains, "error_uninstall_incomplete")]
+        [InlineData(UninstallResult.ColorsNotRestored, "error_uninstall_colors")]
+        [InlineData(UninstallResult.EntryRemains, "error_uninstall_entry")]
+        public void An_unfinished_uninstall_has_its_own_message(UninstallResult result, string id)
+        {
+            Assert.Equal(id, Installer.ProblemId(result));
+            Assert.NotEqual(id, LightDarkToggle.UI.Text.Get(id));
+        }
+
+        [Fact]
+        public void An_exe_without_an_entry_or_Start_menu_entry_is_not_installed() => Run(box =>
+        {
+            // As when a first install was killed just after copying.
+            MakeExe(box.Paths.ProgramFolder, "half");
+
+            Assert.Equal(InstallState.NotInstalled, box.Installer().State(Running));
+
+            box.Installer().Install(box.Source, Chosen(null), Keys);
+            Assert.True(File.Exists(box.Paths.DesktopShortcut));
+        });
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void An_entry_or_a_Start_menu_entry_alone_means_installed(bool entry, bool shortcut) => Run(box =>
+        {
+            Old(box);
+            if (!entry)
+            {
+                box.Windows.Registry.DeleteKey(UninstallKey);
+            }
+
+            if (!shortcut)
+            {
+                File.Delete(box.Paths.ToggleShortcut);
+                File.Delete(box.Paths.SettingsShortcut);
+            }
+
+            Assert.NotEqual(InstallState.NotInstalled, box.Installer().State(Running));
+        });
+
+        [Fact]
+        public void Leftover_temporary_icons_are_removed_and_nothing_like_them() => Run(box =>
+        {
+            Old(box);
+            var ours = box.Icon(GreenColor) + ".tmp";
+            var strangers = new[] { "icon-mine.ico.tmp", "icon-107C10.ico.tmp.bak", "icon-107C1.ico.tmp" }
+                .Select(name => Path.Combine(box.Paths.DataFolder, name))
+                .ToArray();
+            foreach (var file in strangers.Append(ours))
+            {
+                File.WriteAllText(file, "left over");
+            }
+
+            box.Installer().Save(Chosen(BlueColor), Keys);
+
+            Assert.False(File.Exists(ours));
+            Assert.All(strangers, file => Assert.True(File.Exists(file)));
+
+            File.WriteAllText(ours, "left over");
+            box.Installer().Uninstall();
+
+            Assert.False(File.Exists(ours));
+            Assert.All(strangers, file => Assert.True(File.Exists(file)));
+        });
+
+        [Fact]
+        public void The_exe_swap_waits_for_a_scanner_to_let_go() => Run(box =>
+        {
+            Old(box);
+            var newer = MakeExe(Path.Combine(box.Root, "..", "Newer"), "newer exe");
+            var installer = box.Installer();
+            installer.LockedFileWait = TimeSpan.FromSeconds(10);
+            Task? scan = null;
+            installer.ExeWritten = temporary =>
+            {
+                var held = new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.Read);
+                scan = Task.Delay(600).ContinueWith(_ => held.Dispose());
+            };
+
+            installer.Update(newer, Chosen(BlueColor), Keys);
+
+            scan!.Wait();
+            Assert.Equal("newer exe", File.ReadAllText(box.Paths.ExePath));
+            Assert.False(File.Exists(box.Paths.ExePath + ".tmp"));
+        });
+
+        [Fact]
+        public void A_read_only_exe_of_ours_is_updated_and_uninstalled() => Run(box =>
+        {
+            Old(box);
+            var newer = MakeExe(Path.Combine(box.Root, "..", "Newer"), "newer exe");
+            try
+            {
+                File.SetAttributes(box.Paths.ExePath, FileAttributes.ReadOnly);
+                box.Installer().Update(newer, Chosen(BlueColor), Keys);
+                Assert.Equal("newer exe", File.ReadAllText(box.Paths.ExePath));
+
+                File.SetAttributes(box.Paths.ExePath, FileAttributes.ReadOnly);
+                Assert.Equal(UninstallResult.Finished, box.Installer().Uninstall());
+                Assert.False(File.Exists(box.Paths.ExePath));
+            }
+            finally
+            {
+                if (File.Exists(box.Paths.ExePath))
+                {
+                    File.SetAttributes(box.Paths.ExePath, FileAttributes.Normal);
+                }
+            }
         });
 
         [Theory]
