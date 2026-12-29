@@ -15,7 +15,7 @@ namespace LightDarkToggle.Core
         private const string ToggleName = "Light Dark Toggle.lnk";
         private const string SettingsName = "Light Dark Toggle Settings.lnk";
 
-        private InstallPaths(string local, string roaming, string startMenu, string desktop)
+        private InstallPaths(string local, string roaming, string startMenu, string desktop, string temporary)
         {
             ProgramFolder = Path.Combine(local, "Programs", AppFolder);
             ExePath = Path.Combine(ProgramFolder, ExeName);
@@ -26,6 +26,7 @@ namespace LightDarkToggle.Core
             ToggleShortcut = Path.Combine(startMenu, ToggleName);
             SettingsShortcut = Path.Combine(startMenu, SettingsName);
             DesktopShortcut = Path.Combine(desktop, ToggleName);
+            TemporaryFolder = Path.Combine(temporary, AppFolder);
         }
 
         /// <summary>Holds only the installed exe.</summary>
@@ -49,11 +50,15 @@ namespace LightDarkToggle.Core
 
         public string DesktopShortcut { get; }
 
+        /// <summary>Holds a guide opened before the app is installed. Uninstalling leaves it.</summary>
+        public string TemporaryFolder { get; }
+
         public static InstallPaths ForCurrentUser() => new InstallPaths(
             Folder(AskWindows, Environment.SpecialFolder.LocalApplicationData),
             Folder(AskWindows, Environment.SpecialFolder.ApplicationData),
             Folder(AskWindows, Environment.SpecialFolder.Programs),
-            Folder(AskWindows, Environment.SpecialFolder.DesktopDirectory));
+            Folder(AskWindows, Environment.SpecialFolder.DesktopDirectory),
+            Path.GetTempPath());
 
         /// <summary><see cref="LogPath"/> alone, so that no other folder can get in the way.</summary>
         public static string LogPathForCurrentUser() => LogPathFor(AskWindows);
@@ -74,7 +79,8 @@ namespace LightDarkToggle.Core
             Path.Combine(root, "LocalAppData"),
             Path.Combine(root, "AppData"),
             Path.Combine(root, "Start Menu", "Programs"),
-            Path.Combine(root, "Desktop"));
+            Path.Combine(root, "Desktop"),
+            Path.Combine(root, "Temp"));
 
         private static string DataFolderIn(string local) => Path.Combine(local, AppFolder);
 

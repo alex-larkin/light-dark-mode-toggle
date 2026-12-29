@@ -107,6 +107,9 @@ namespace LightDarkToggle.UI
 
         public string SettingsPath => paths.SettingsPath;
 
+        /// <summary>Before installing, the temporary folder, so that nothing is added to the user's folders.</summary>
+        public string GuideFolder => isInstalled ? paths.DataFolder : paths.TemporaryFolder;
+
         /// <summary>Whether the full page shows.</summary>
         public bool IsExpanded
         {
@@ -254,10 +257,11 @@ namespace LightDarkToggle.UI
         }
 
         /// <summary>Logs something unexpected that stopped one action, and says so in <see cref="Message"/>.</summary>
-        public void ReportProblem(string what, Exception e)
+        public void ReportProblem(
+            string what, Exception e, string stringId = "error_window_failed", string? argument = null)
         {
             log.Error(what, e);
-            SetNotice(Text.Get("error_window_failed"));
+            SetNotice(argument == null ? Text.Get(stringId) : Text.Get(stringId, argument));
         }
 
         /// <summary>Puts back what "Try it" changed, unless it has been installed or saved since. Never throws.</summary>
@@ -328,6 +332,7 @@ namespace LightDarkToggle.UI
             Set(ref fileProblem, null, nameof(Message));
             Raise(nameof(IsInstalled));
             Raise(nameof(PrimaryButtonId));
+            Raise(nameof(GuideFolder));
             IsExpanded = true;
 
             try

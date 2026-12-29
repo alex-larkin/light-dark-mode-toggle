@@ -27,6 +27,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="LightDarkToggle_String_ID_Translations.yaml" LogicalName="LightDarkToggle_String_ID_Translations.yaml" />
+    <!-- The PDF guides, made from docs/guide-*.md, so that the download stays a single file. -->
+    <EmbeddedResource Include="Assets\guide-eng.pdf" LogicalName="guide-eng.pdf" />
+    <EmbeddedResource Include="Assets\guide-spa.pdf" LogicalName="guide-spa.pdf" />
   </ItemGroup>
 
 </Project>

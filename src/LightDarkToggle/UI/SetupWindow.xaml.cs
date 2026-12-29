@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -63,6 +64,7 @@ namespace LightDarkToggle.UI
             Primary.Click += (_, __) => model.Primary();
             OpenSettings.Click += (_, __) => OpenSettingsFile();
             Uninstall.Click += (_, __) => UninstallApp();
+            Guide.Click += (_, __) => OpenGuide();
             Scroller.ScrollChanged += (_, __) => TabStopWhenScrollable(Scroller);
             MessageScroller.ScrollChanged += (_, __) => TabStopWhenScrollable(MessageScroller);
 
@@ -324,6 +326,30 @@ namespace LightDarkToggle.UI
             catch (Exception e)
             {
                 model.ReportProblem("Could not open the settings file.", e);
+            }
+        }
+
+        private void OpenGuide()
+        {
+            var language = StringTable.LanguageFor(CultureInfo.CurrentUICulture);
+            var opener = new GuideOpener(
+                model.GuideFolder, path => StartProgram(new ProcessStartInfo(path) { UseShellExecute = true }));
+            try
+            {
+                opener.Open(language);
+            }
+            catch (Exception e)
+            {
+                var path = opener.PathFor(language);
+                if (File.Exists(path))
+                {
+                    model.ReportProblem("Could not open the guide.", e, "error_cannot_open_guide", path);
+                }
+                else
+                {
+                    // There is no file to point to.
+                    model.ReportProblem("Could not write the guide.", e);
+                }
             }
         }
 

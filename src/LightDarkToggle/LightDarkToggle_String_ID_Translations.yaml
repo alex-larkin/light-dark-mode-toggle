@@ -271,9 +271,9 @@ strings:
     eng: "Your choices: %AppData%\\LightDarkToggle\\settings.yaml"
     spa: "Sus opciones: %AppData%\\LightDarkToggle\\settings.yaml"
   details_file_data:
-    context: "In the list of changes. Do not translate the folder names."
-    eng: "The icon and an error log: %LocalAppData%\\LightDarkToggle"
-    spa: "El icono y un registro de errores: %LocalAppData%\\LightDarkToggle"
+    context: "In the list of changes. Do not translate the folder or file names."
+    eng: "In %LocalAppData%\\LightDarkToggle: the icon, an error log and, if you open it, the guide (guide-eng.pdf). A guide opened before installing goes to %TEMP%\\LightDarkToggle and stays there."
+    spa: "En %LocalAppData%\\LightDarkToggle: el icono, un registro de errores y, si la abre, la guía (guide-spa.pdf). Una guía abierta antes de instalar va a %TEMP%\\LightDarkToggle y se queda allí."
   heading_details_shortcuts:
     context: "A heading in the list of changes."
     eng: "Shortcuts and app list"
@@ -296,8 +296,8 @@ strings:
     spa: "Una entrada en Configuración de Windows > Aplicaciones > Aplicaciones instaladas. Todo es solo para su cuenta."
   details_undo:
     context: "At the end of the list of changes."
-    eng: "Uninstalling removes all of this and puts your original colors back, unless you have changed the color in Windows since. Windows stays in the light or dark mode it is in."
-    spa: "Al desinstalar se quita todo esto y se restauran sus colores originales, a menos que haya cambiado el color en Windows desde entonces. Windows sigue en el modo claro u oscuro en que esté."
+    eng: "Uninstalling removes all of this, except copies in your temporary folder, and puts your original colors back, unless you have changed the color in Windows since. Windows stays in the light or dark mode it is in."
+    spa: "Al desinstalar se quita todo esto, salvo las copias en su carpeta temporal, y se restauran sus colores originales, a menos que haya cambiado el color en Windows desde entonces. Windows sigue en el modo claro u oscuro en que esté."
   link_open_settings:
     context: "A link that opens the settings file in Notepad."
     eng: "Open settings file"
@@ -306,6 +306,14 @@ strings:
     context: "A link that uninstalls the app, after asking."
     eng: "Uninstall..."
     spa: "Desinstalar..."
+  button_guide:
+    context: "Opens the PDF guide. LÉAME is the Spanish name for a README file."
+    eng: "Troubleshooting and README"
+    spa: "Solución de problemas y LÉAME"
+  error_cannot_open_guide:
+    context: "Shown when no app could open the PDF guide. {0} is the full path of the file."
+    eng: "The guide could not be opened. You can open this file with a PDF app: {0}"
+    spa: "No se pudo abrir la guía. Puede abrir este archivo con una aplicación para PDF: {0}"
   message_newer_installed:
     context: "A message box shown when an older copy of the app is started."
     eng: "A newer version of Light Dark Toggle is already installed. Its settings will open now."

@@ -446,6 +446,138 @@ namespace LightDarkToggle.Tests
             window.Close();
         });
 
+        [Theory]
+        [InlineData(English, false, "Troubleshooting and README")]
+        [InlineData(English, true, "Troubleshooting and README")]
+        [InlineData(Spanish, false, "Solución de problemas y LÉAME")]
+        [InlineData(Spanish, true, "Solución de problemas y LÉAME")]
+        public void The_guide_button_is_in_both_views(string culture, bool installed, string label) => Run(culture, box =>
+        {
+            if (installed)
+            {
+                Install(box, InstallSandbox.Blue);
+            }
+
+            var model = Model(box);
+            var window = Show(model);
+
+            foreach (var expanded in new[] { false, true })
+            {
+                model.IsExpanded = expanded || installed;
+                Pump();
+
+                var button = Part<Button>(window, "Guide");
+                Assert.True(button.IsVisible);
+                Assert.Equal(label, button.Content);
+                AssertBesideTheDetailsLink(window, button);
+            }
+
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(English, "guide-eng.pdf")]
+        [InlineData(Spanish, "guide-spa.pdf")]
+        public void The_guide_is_written_on_click_and_opened_in_the_window_language(string culture, string name) =>
+            Run(culture, box =>
+            {
+                var window = Show(Model(box));
+                ProcessStartInfo? started = null;
+                window.StartProgram = info => started = info;
+                var path = Path.Combine(box.Paths.TemporaryFolder, name);
+                Assert.False(File.Exists(path));
+
+                Click(Part<Button>(window, "Guide"));
+
+                Assert.Equal(path, started!.FileName);
+                Assert.True(started.UseShellExecute);
+                Assert.True(File.Exists(path));
+                Assert.False(Directory.Exists(box.Paths.DataFolder));
+                window.Close();
+            });
+
+        [Fact]
+        public void Once_installed_the_guide_goes_in_the_data_folder() => Run(English, box =>
+        {
+            var model = Model(box);
+            var window = Show(model);
+            ProcessStartInfo? started = null;
+            window.StartProgram = info => started = info;
+
+            // Installed from this same window.
+            Assert.True(model.Primary());
+            Click(Part<Button>(window, "Guide"));
+
+            Assert.Equal(Path.Combine(box.Paths.DataFolder, "guide-eng.pdf"), started!.FileName);
+            window.Close();
+        });
+
+        [Fact]
+        public void A_guide_that_cannot_be_opened_is_reported_with_its_path() => Run(English, box =>
+        {
+            var window = Show(Model(box));
+            window.StartProgram = _ => throw new InvalidOperationException("No PDF app.");
+
+            Click(Part<Button>(window, "Guide"));
+
+            var path = Path.Combine(box.Paths.TemporaryFolder, "guide-eng.pdf");
+            Assert.Equal(Text.Get("error_cannot_open_guide", path), Part<TextBlock>(window, "MessageText").Text);
+            Assert.Contains(box.Log.Errors, error => error.Contains("No PDF app."));
+            window.Close();
+        });
+
+        [Fact]
+        public void A_guide_that_cannot_be_written_is_reported_without_a_path_to_it() => Run(English, box =>
+        {
+            var window = Show(Model(box));
+            var opened = false;
+            window.StartProgram = _ => opened = true;
+            // A file where the guide's folder should be.
+            Directory.CreateDirectory(Path.GetDirectoryName(box.Paths.TemporaryFolder));
+            File.WriteAllText(box.Paths.TemporaryFolder, "");
+
+            Click(Part<Button>(window, "Guide"));
+
+            Assert.False(opened);
+            Assert.Equal(Text.Get("error_window_failed"), Part<TextBlock>(window, "MessageText").Text);
+            Assert.Contains(box.Log.Errors, error => error.Contains("guide"));
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(English, "guide-eng.pdf")]
+        [InlineData(Spanish, "guide-spa.pdf")]
+        public void The_list_of_changes_names_the_guide(string culture, string name) => Run(culture, box =>
+        {
+            var model = Model(box);
+            var window = Show(model);
+            model.ShowDetails = true;
+            Pump();
+
+            var texts = Descendants<TextBlock>(Part<Border>(window, "Details")).Select(t => t.Text).ToList();
+
+            Assert.Contains(texts, text => text.Contains(name));
+            Assert.Contains(texts, text => text.Contains(@"%TEMP%\LightDarkToggle"));
+            window.Close();
+        });
+
+        private static void AssertBesideTheDetailsLink(SetupWindow window, Button button)
+        {
+            var root = (FrameworkElement)window.Content;
+            var link = Part<Button>(window, "SeeDetails");
+            var linkRight = link.TranslatePoint(new Point(link.ActualWidth, 0), root).X;
+            var left = button.TranslatePoint(new Point(), root).X;
+            var right = button.TranslatePoint(new Point(button.ActualWidth, 0), root).X;
+
+            Assert.True(left >= linkRight, "the button covers the link");
+            Assert.True(right <= root.ActualWidth, "the button is cut off");
+
+            // All of its text on one line.
+            button.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(button.ActualWidth + button.Margin.Left + button.Margin.Right >= button.DesiredSize.Width - 0.5);
+            button.InvalidateMeasure();
+        }
+
         private static Color Background(SetupWindow window) =>
             ((SolidColorBrush)((Panel)window.Content).Background).Color;
 
