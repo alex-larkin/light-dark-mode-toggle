@@ -417,11 +417,132 @@ namespace LightDarkToggle.Tests
         public void Key_presses_become_shortcut_keys_only_when_allowed(
             Key key, Key systemKey, ModifierKeys modifiers, HotKeyPress expected, string? display)
         {
-            var result = HotKeyBox.Read(key == Key.System ? systemKey : key, modifiers, out var recorded);
+            var resolved = HotKeyBox.Resolve(key, systemKey, Key.None, Key.None);
+            var result = HotKeyBox.Read(resolved, modifiers, out var recorded);
 
             Assert.Equal(expected, result);
             Assert.Equal(display, recorded?.Display);
         }
+
+        [Theory]
+        [InlineData(Key.D, Key.D)]
+        [InlineData(Key.System, Key.K)]
+        [InlineData(Key.DeadCharProcessed, Key.OemTilde)]
+        [InlineData(Key.ImeProcessed, Key.J)]
+        public void The_pressed_key_is_found_however_Windows_reports_it(Key key, Key expected) =>
+            Assert.Equal(expected, HotKeyBox.Resolve(key, Key.K, Key.OemTilde, Key.J));
+
+        [Theory]
+        [InlineData(English, "desktop icon", "Start menu")]
+        [InlineData(Spanish, "icono del escritorio", "menú Inicio")]
+        public void The_list_of_changes_names_every_way_to_switch_the_mode(string culture, string icon, string menu) =>
+            Run(culture, box =>
+            {
+                var text = Text.Get("details_mode");
+
+                Assert.Contains(icon, text);
+                Assert.Contains(menu, text);
+            });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void The_key_box_shows_that_it_is_waiting_for_keys(bool dark) => Run(English, box =>
+        {
+            Dark(box, dark);
+            var model = Model(box);
+            var window = Show(model);
+            model.IsExpanded = true;
+            Pump();
+            var keys = Part<HotKeyBox>(window, "Keys");
+            var before = Descendants<TextBlock>(window).Count(t => t.Text == Text.Get("hint_keys_press"));
+            Assert.Equal(1, before);
+
+            keys.Focus();
+            Pump();
+
+            Assert.True(keys.IsKeyboardFocused, "the box did not take the focus");
+            var mark = keys.Template.FindName("Waiting", keys) as FrameworkElement;
+            Assert.True(mark?.IsVisible == true, "no waiting mark");
+            Assert.Contains(Descendants<TextBlock>(window), t => t.Text == Text.Get("hint_keys_waiting"));
+
+            Part<Button>(window, "TryButton").Focus();
+            Pump();
+
+            Assert.False(mark!.IsVisible);
+            Assert.DoesNotContain(Descendants<TextBlock>(window), t => t.Text == Text.Get("hint_keys_waiting"));
+            window.Close();
+        });
+
+        [Fact]
+        public void A_note_about_the_keys_is_announced_when_it_changes() => Run(English, box =>
+        {
+            var probe = new FakeHotKeyProbe();
+            var model = Model(box, probe);
+            var window = Show(model);
+            model.IsExpanded = true;
+            var note = Part<TextBlock>(window, "KeyNote");
+            var announced = new List<string>();
+            window.Announce = element =>
+            {
+                if (element == note)
+                {
+                    announced.Add(note.Text);
+                }
+            };
+            probe.Character = '€';
+            Assert.True(HotKey.TryCreate(true, true, false, 'E', out var keys));
+
+            model.SetHotKey(keys);
+            Pump();
+            model.PickColor(InstallSandbox.Blue);
+            Pump();
+
+            Assert.Equal(model.KeyNote, Assert.Single(announced));
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(100, 400, 0, 700, 100)]   // fits where it is
+        [InlineData(500, 400, 0, 700, 300)]   // past the bottom
+        [InlineData(-60, 400, 0, 700, 0)]     // above the top
+        [InlineData(-10, 700, 0, 700, 0)]     // as tall as the area
+        [InlineData(100, 900, 40, 700, 40)]   // taller than the area: the title bar wins
+        [InlineData(0, 400, 40, 700, 40)]     // a taskbar at the top
+        public void The_window_is_kept_inside_the_work_area(
+            double top, double height, double areaTop, double areaBottom, double expected) =>
+            Assert.Equal(expected, SetupWindow.TopOnScreen(top, height, areaTop, areaBottom));
+
+        [Fact]
+        public void Signing_out_puts_back_what_was_tried_and_does_not_block_it() => Run(English, box =>
+        {
+            var before = box.Windows.Registry.Dump();
+            var window = Show(Model(box));
+            Click(Part<Button>(window, "TryButton"));
+
+            // WM_QUERYENDSESSION, to this window only.
+            var answer = SendMessage(new WindowInteropHelper(window).Handle, 0x0011, IntPtr.Zero, IntPtr.Zero);
+
+            Assert.NotEqual(IntPtr.Zero, answer);
+            Assert.Equal(before, box.Windows.Registry.Dump());
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(Spanish, "Modo claro", "Modo oscuro")]
+        [InlineData(English, "Light mode", "Dark mode")]
+        public void A_preview_name_has_no_capital_in_mid_sentence(string culture, string light, string dark) =>
+            Run(culture, box =>
+            {
+                var window = Show(Model(box));
+
+                foreach (var (preview, mode) in new[] { ("LightPreview", light), ("DarkPreview", dark) })
+                {
+                    Assert.StartsWith(mode, AutomationProperties.GetName(Part<ModePreview>(window, preview)));
+                }
+
+                window.Close();
+            });
 
         [Fact]
         public void A_recorded_key_reaches_the_model_and_a_refused_one_shows_a_hint() => Run(English, box =>
@@ -624,5 +745,8 @@ namespace LightDarkToggle.Tests
 
         [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
     }
 }

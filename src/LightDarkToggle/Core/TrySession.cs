@@ -27,7 +27,14 @@ namespace LightDarkToggle.Core
 
         public void Toggle(Settings settings)
         {
-            start ??= new Start(theme.Capture(), store.LastWrittenAccent, store.Load() != null);
+            if (start == null)
+            {
+                start = new Start(theme.Capture(), theme.Accent, store.LastWrittenAccent, store.Load() != null);
+            }
+            else if (ChangedInWindows(start))
+            {
+                TakeColorsAsTheyAreNow(start);
+            }
 
             var dark = !theme.IsDark;
             try
@@ -44,12 +51,20 @@ namespace LightDarkToggle.Core
             }
             finally
             {
-                theme.Announce();
+                try
+                {
+                    start.Written = theme.Accent;
+                }
+                finally
+                {
+                    theme.Announce();
+                }
             }
         }
 
         /// <summary>
-        /// Puts back the colors and where they show, but not the mode, and goes on trying. Not announced.
+        /// Puts back the colors and where they show, but not the mode, and goes on trying. A color picked
+        /// in Windows since the last try is left alone. Not announced.
         /// </summary>
         public void RestoreColors()
         {
@@ -58,8 +73,16 @@ namespace LightDarkToggle.Core
                 return;
             }
 
-            theme.Restore(start.Theme, ThemeKeys.Prevalence.Concat(ThemeKeys.Colors));
-            store.LastWrittenAccent = start.LastWrittenAccent;
+            if (ChangedInWindows(start))
+            {
+                theme.Restore(start.Theme, ThemeKeys.Prevalence);
+                PutBackRecord(start);
+            }
+            else
+            {
+                theme.Restore(start.Theme, ThemeKeys.Prevalence.Concat(ThemeKeys.Colors));
+                store.LastWrittenAccent = start.LastWrittenAccent;
+            }
         }
 
         /// <summary>Ends the trial and leaves everything as it is now.</summary>
@@ -72,30 +95,58 @@ namespace LightDarkToggle.Core
                 return;
             }
 
-            theme.Restore(start.Theme, includeMode: true);
-            if (start.HadBackup)
+            var values = ChangedInWindows(start) ? ThemeKeys.Mode.Concat(ThemeKeys.Prevalence) : ThemeKeys.All;
+            theme.Restore(start.Theme, values);
+            PutBackRecord(start);
+            start = null;
+            theme.Announce();
+        }
+
+        // The accent is no longer the one the last try left, so someone picked it in Windows.
+        private bool ChangedInWindows(Start from) => theme.Accent != from.Written;
+
+        // The colors picked in Windows become the ones to go back to. A backup made by this trial is from
+        // before them, so it goes, and the next change saves a new one.
+        private void TakeColorsAsTheyAreNow(Start from)
+        {
+            var now = theme.Capture();
+            from.Theme = new ThemeSnapshot(ThemeKeys.All.ToDictionary(
+                value => value, value => ThemeKeys.Colors.Contains(value) ? now[value] : from.Theme[value]));
+            from.Written = theme.Accent;
+            if (!from.HadBackup)
             {
-                store.LastWrittenAccent = start.LastWrittenAccent;
+                theme.Restore(from.Theme, ThemeKeys.Prevalence);
+                store.Clear();
+            }
+        }
+
+        // The app's record of what it wrote, as it was before the trial.
+        private void PutBackRecord(Start from)
+        {
+            if (from.HadBackup)
+            {
+                store.LastWrittenAccent = from.LastWrittenAccent;
             }
             else
             {
                 store.Clear();
             }
-
-            start = null;
-            theme.Announce();
         }
 
         private sealed class Start
         {
-            public Start(ThemeSnapshot theme, Rgb? lastWrittenAccent, bool hadBackup)
+            public Start(ThemeSnapshot theme, Rgb? accent, Rgb? lastWrittenAccent, bool hadBackup)
             {
                 Theme = theme;
+                Written = accent;
                 LastWrittenAccent = lastWrittenAccent;
                 HadBackup = hadBackup;
             }
 
-            public ThemeSnapshot Theme { get; }
+            public ThemeSnapshot Theme { get; set; }
+
+            /// <summary>The accent as the last try left it.</summary>
+            public Rgb? Written { get; set; }
 
             public Rgb? LastWrittenAccent { get; }
 

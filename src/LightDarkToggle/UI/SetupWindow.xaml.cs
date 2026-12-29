@@ -27,11 +27,13 @@ namespace LightDarkToggle.UI
     public partial class SetupWindow : Window
     {
         private const int IconPixels = 64;
+        private const int QueryEndSession = 0x0011; // WM_QUERYENDSESSION
 
         private readonly SetupViewModel model;
         private readonly Dictionary<Rgb, RadioButton> swatches = new Dictionary<Rgb, RadioButton>();
         private Rgb? drawnColor;
         private string? shownMessage;
+        private string? shownKeyNote;
         private double? workAreaHeight;
 
         // True while the choices are being set from the model, so that this is not taken for a click.
@@ -57,6 +59,8 @@ namespace LightDarkToggle.UI
             };
             Keys.Refused += (_, __) => ShowKeyHint();
             Keys.LostKeyboardFocus += (_, __) => KeyHint.Visibility = Visibility.Collapsed;
+            Keys.IsKeyboardFocusedChanged += (_, e) =>
+                KeyPrompt.Text = Text.Get((bool)e.NewValue ? "hint_keys_waiting" : "hint_keys_press");
             Customize.Click += (_, __) => Expand(true, ShowLess);
             ShowLess.Click += (_, __) => Expand(false, Customize);
             SeeDetails.Click += (_, __) => ToggleDetails();
@@ -70,7 +74,13 @@ namespace LightDarkToggle.UI
 
             model.PropertyChanged += OnModelChanged;
             Closing += (_, __) => model.Closing();
-            SourceInitialized += (_, __) => LimitHeight();
+            SourceInitialized += (_, __) =>
+            {
+                LimitHeight();
+                HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(WatchForSignOut);
+            };
+            // The first size may come before the window has its place.
+            Loaded += (_, __) => KeepOnScreen();
             LocationChanged += (_, __) => LimitHeight();
             DpiChanged += (_, __) => LimitHeight();
             SizeChanged += (_, __) => KeepOnScreen();
@@ -102,6 +112,14 @@ namespace LightDarkToggle.UI
                 LimitHeight();
             }
         }
+
+        /// <summary>Has screen readers say an element's text.</summary>
+        public Action<UIElement> Announce { get; set; } = AnnounceLiveRegion;
+
+        /// <summary>Where the top of a window of a height goes, so that it is inside the work area.</summary>
+        public static double TopOnScreen(double top, double height, double areaTop, double areaBottom) =>
+            // The top wins, so that the title bar is never out of reach.
+            Math.Max(areaTop, Math.Min(top, areaBottom - height));
 
         /// <summary>Black or white, whichever reads better on a color; one of them always reads well.</summary>
         public static Color InkOn(Rgb color)
@@ -218,8 +236,37 @@ namespace LightDarkToggle.UI
             AutomationProperties.SetName(Keys, Text.Get("name_hotkey", model.HotKeyText));
             DetailsToggle.Text = Text.Get("details_shortcut_toggle", model.HotKeyText);
             Show(KeyNote, model.KeyNote != null);
+            AnnounceKeyNote();
 
             RefreshMessage();
+        }
+
+        // Signing out or shutting down does not close the window, so what was tried is put back here. The
+        // message is left unhandled, so Windows is told to go on.
+        private IntPtr WatchForSignOut(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (message == QueryEndSession)
+            {
+                model.SigningOut();
+            }
+
+            return IntPtr.Zero;
+        }
+
+        private void AnnounceKeyNote()
+        {
+            var note = model.KeyNote;
+            if (note == shownKeyNote)
+            {
+                return;
+            }
+
+            shownKeyNote = note;
+            if (note != null)
+            {
+                // Once the binding has set the text and it is laid out.
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => Announce(KeyNote)));
+            }
         }
 
         private void RefreshColor()
@@ -278,7 +325,7 @@ namespace LightDarkToggle.UI
             }
         }
 
-        private static void Announce(UIElement element) =>
+        private static void AnnounceLiveRegion(UIElement element) =>
             UIElementAutomationPeer.CreatePeerForElement(element)?.RaiseAutomationEvent(
                 AutomationEvents.LiveRegionChanged);
 
@@ -420,9 +467,10 @@ namespace LightDarkToggle.UI
             }
 
             var area = WorkArea();
-            if (Top + ActualHeight > area.Bottom)
+            var top = TopOnScreen(Top, ActualHeight, area.Top, area.Bottom);
+            if (!double.IsNaN(top) && top != Top)
             {
-                Top = Math.Max(area.Top, area.Bottom - ActualHeight);
+                Top = top;
             }
         }
 

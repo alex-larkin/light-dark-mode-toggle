@@ -329,6 +329,183 @@ namespace LightDarkToggle.Tests
             Assert.Equal(before, box.Windows.Registry.Dump());
         });
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void A_failed_save_or_update_after_a_try_keeps_the_trial(bool update) => Run(box =>
+        {
+            Install(box, BlueColor);
+            var installed = box.Windows.Registry.Dump();
+            var disk = box.Disk();
+            var model = Model(box, version: update ? Newer : Running);
+            model.PickColor(GreenColor);
+            model.TryIt();
+            box.IconFails = true;
+
+            Assert.False(model.Primary());
+
+            Assert.Equal(disk, box.Disk());
+            Assert.True(box.Windows.Theme.IsDark);
+
+            model.Closing();
+
+            Assert.Equal(installed, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Install_then_try_then_close_goes_back_to_the_installed_look() => Run(box =>
+        {
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            Assert.True(model.Primary());
+            var installed = box.Windows.Registry.Dump();
+            model.PickColor(GreenColor);
+            model.TryIt();
+
+            model.Closing();
+
+            Assert.Equal(installed, box.Windows.Registry.Dump());
+            Assert.NotNull(box.Windows.Store.Load());
+        });
+
+        [Fact]
+        public void Closing_while_another_run_is_busy_leaves_the_try_and_logs_it() => Run(box =>
+        {
+            var busy = false;
+            var model = Model(box, inTurn: action =>
+            {
+                if (busy)
+                {
+                    return false;
+                }
+
+                action();
+                return true;
+            });
+            model.TryIt();
+            var tried = box.Windows.Registry.Dump();
+            busy = true;
+
+            model.Closing();
+
+            Assert.Equal(tried, box.Windows.Registry.Dump());
+            Assert.Single(box.Log.Errors);
+        });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Closing_keeps_a_color_picked_in_Windows_during_a_try(bool installed) => Run(box =>
+        {
+            if (installed)
+            {
+                Install(box, GreenColor);
+            }
+
+            var theme = box.Windows.Theme;
+            var dark = theme.IsDark;
+            var shown = theme.AccentShown;
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            theme.WriteAccent(Purple);
+
+            model.Closing();
+
+            Assert.Equal(Purple, theme.Accent);
+            Assert.Equal(Purple, theme.MenuAccent);
+            Assert.Equal(dark, theme.IsDark);
+            Assert.Equal(shown, theme.AccentShown);
+            Assert.Equal(installed, box.Windows.Store.Load() != null);
+        });
+
+        [Fact]
+        public void Saving_the_Windows_color_keeps_one_picked_in_Windows_during_a_try() => Run(box =>
+        {
+            Install(box, GreenColor);
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            box.Windows.Theme.WriteAccent(Purple);
+            model.UseWindowsColor();
+
+            Assert.True(model.Primary());
+
+            Assert.Equal(Purple, box.Windows.Theme.Accent);
+            Assert.Equal(Purple, box.Windows.Theme.MenuAccent);
+        });
+
+        [Fact]
+        public void Uninstalling_brings_back_a_color_picked_in_Windows_during_a_try_before_installing() => Run(box =>
+        {
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            box.Windows.Theme.WriteAccent(Purple);
+            Assert.True(model.Primary());
+            Assert.Equal(BlueColor, box.Windows.Theme.Accent);
+
+            box.Installer().Uninstall();
+
+            Assert.Equal(Purple, box.Windows.Theme.Accent);
+        });
+
+        [Fact]
+        public void A_color_picked_in_Windows_between_two_tries_is_the_one_kept() => Run(box =>
+        {
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            box.Windows.Theme.WriteAccent(Purple);
+            model.TryIt();
+
+            model.Closing();
+
+            Assert.Equal(Purple, box.Windows.Theme.Accent);
+            Assert.False(box.Windows.Theme.IsDark);
+        });
+
+        [Fact]
+        public void Signing_out_does_not_wait_for_its_turn_as_long() => Run(box =>
+        {
+            var before = box.Windows.Registry.Dump();
+            var atOnce = 0;
+            var model = new SetupViewModel(
+                box.Installer(), new FakeHotKeyProbe(), box.Paths, box.Windows.Theme, box.Windows.Store, Running,
+                box.Source, box.Log, inTurnAtOnce: action =>
+                {
+                    atOnce++;
+                    action();
+                    return true;
+                });
+            model.TryIt();
+
+            model.SigningOut();
+
+            Assert.Equal(1, atOnce);
+            Assert.Equal(before, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Signing_out_during_an_install_leaves_the_install_alone() => Run(box =>
+        {
+            var model = Model(box);
+            model.PickColor(BlueColor);
+            model.TryIt();
+            box.Windows.Registry.Writing = (key, name) =>
+            {
+                if (key == UninstallKey)
+                {
+                    model.SigningOut();
+                }
+            };
+
+            Assert.True(model.Primary());
+
+            Assert.Equal(BlueColor, box.Windows.Theme.Accent);
+            Assert.True(box.Windows.Theme.IsDark);
+        });
+
         [Fact]
         public void Installed_opens_expanded_with_save() => Run(box =>
         {

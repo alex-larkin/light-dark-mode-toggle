@@ -40,6 +40,9 @@ namespace LightDarkToggle
 
         private static readonly TimeSpan FirstProcessWait = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan OpeningWait = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan TurnWait = TimeSpan.FromSeconds(10);
+        // Windows gives an app little time to answer when signing out.
+        private static readonly TimeSpan SignOutWait = TimeSpan.FromSeconds(1);
 
         [STAThread]
         private static int Main(string[] args)
@@ -71,7 +74,7 @@ namespace LightDarkToggle
                 var theme = new WindowsTheme(registry, new SettingsBroadcaster());
                 var applier = new AccentApplier(theme, new OriginalThemeStore(registry));
                 var settingsPath = InstallPaths.SettingsPathForCurrentUser();
-                return InTurn(log, () => ToggleCommand.Run(theme, applier, settingsPath, log)) ? 0 : Failed;
+                return InTurn(log, () => ToggleCommand.Run(theme, applier, settingsPath, log), TurnWait) ? 0 : Failed;
             }
             catch (Exception e)
             {
@@ -93,7 +96,7 @@ namespace LightDarkToggle
                 var installer = NewInstaller(paths, registry, theme, log);
                 var installed = false;
                 var ran = InTurn(log, () => installed = QuietInstall.Run(
-                    installer, HotKeyProbe.ForCurrentUser(), paths, theme, RunningVersion, RunningExe, log));
+                    installer, HotKeyProbe.ForCurrentUser(), paths, theme, RunningVersion, RunningExe, log), TurnWait);
                 return ran && installed ? 0 : Failed;
             }
             catch (Exception e)
@@ -152,39 +155,32 @@ namespace LightDarkToggle
         {
             var model = new SetupViewModel(
                 installer, HotKeyProbe.ForCurrentUser(), paths, theme, new OriginalThemeStore(registry),
-                RunningVersion, RunningExe, log, action => InTurn(log, action));
+                RunningVersion, RunningExe, log, action => InTurn(log, action, TurnWait),
+                action => InTurn(log, action, SignOutWait));
             var window = new SetupWindow(model) { StartUninstall = () => HandOffUninstall(log, quiet: false) };
             window.SourceInitialized += (_, __) =>
                 SingleWindow.Mark(new WindowInteropHelper(window).Handle, WindowMarker);
             window.Closing += (_, __) =>
                 SingleWindow.Unmark(new WindowInteropHelper(window).Handle, WindowMarker);
 
-            var failed = false;
-            Dispatcher.CurrentDispatcher.UnhandledException += (_, e) =>
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            var fault = new WindowFault(
+                log,
+                later: action => dispatcher.BeginInvoke(action),
+                // With no handle left, as when the window has closed, the box stands alone.
+                tell: () => Show(Text.Get("error_window_failed"), ErrorIcon, new WindowInteropHelper(window).Handle),
+                close: window.Close,
+                finish: model.Closing,
+                shutdown: dispatcher.InvokeShutdown);
+            dispatcher.UnhandledException += (_, e) =>
             {
                 e.Handled = true;
-                log.Error("Unexpected problem in the window.", e.Exception);
-                if (failed)
-                {
-                    return;
-                }
-
-                // Said once, and the window closed, so that a repeating fault cannot pile up message boxes.
-                failed = true;
-                Show(Text.Get("error_window_failed"), ErrorIcon);
-                try
-                {
-                    window.Close();
-                }
-                catch (Exception closing)
-                {
-                    log.Error("Could not close the window.", closing);
-                    Dispatcher.CurrentDispatcher.InvokeShutdown();
-                }
+                fault.Handle(e.Exception);
             };
 
             window.ShowDialog();
-            return failed ? Failed : 0;
+            fault.TellIfOwed();
+            return fault.Happened ? Failed : 0;
         }
 
         private static int StartUninstall(bool quiet)
@@ -249,7 +245,7 @@ namespace LightDarkToggle
                 var theme = new WindowsTheme(registry, new SettingsBroadcaster());
                 var installer = NewInstaller(InstallPaths.ForCurrentUser(), registry, theme, log);
                 var result = default(UninstallResult);
-                var ran = InTurn(log, () => result = installer.Uninstall());
+                var ran = InTurn(log, () => result = installer.Uninstall(), TurnWait);
                 if (ran && result == UninstallResult.Finished)
                 {
                     if (!quiet)
@@ -303,12 +299,12 @@ namespace LightDarkToggle
 
         // Runs the action while no toggle, install or uninstall is running. False, without running it, if
         // one still was after the wait.
-        private static bool InTurn(ILog log, Action action)
+        private static bool InTurn(ILog log, Action action, TimeSpan wait)
         {
             using var mutex = new Mutex(false, ToggleMutex);
             try
             {
-                if (!mutex.WaitOne(TimeSpan.FromSeconds(10)))
+                if (!mutex.WaitOne(wait))
                 {
                     log.Error("Light Dark Toggle was still busy, so this did nothing.");
                     return false;
@@ -341,10 +337,10 @@ namespace LightDarkToggle
 
         private static string RunningExe => typeof(Program).Assembly.Location;
 
-        private static int Show(string text, uint style)
+        private static int Show(string text, uint style, IntPtr owner = default)
         {
             var title = typeof(Program).Assembly.GetCustomAttribute<AssemblyProductAttribute>().Product;
-            return MessageBox(IntPtr.Zero, text, title, style | SetForeground);
+            return MessageBox(owner, text, title, style | SetForeground);
         }
 
         [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]

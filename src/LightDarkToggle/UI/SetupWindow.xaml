@@ -60,6 +60,32 @@
       <Style TargetType="ui:HotKeyBox" BasedOn="{StaticResource PushButton}">
         <Setter Property="MinWidth" Value="150" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ui:HotKeyBox">
+              <Grid>
+                <Border x:Name="Face" CornerRadius="4" BorderThickness="1"
+                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" />
+                <Border x:Name="Over" CornerRadius="4" BorderThickness="2"
+                    BorderBrush="{DynamicResource TextBrush}" Visibility="Hidden" />
+                <!-- While it waits for keys, whether it got the focus by mouse or keyboard: a much
+                     thicker border, and the hint beside it changes. -->
+                <Border x:Name="Waiting" CornerRadius="4" BorderThickness="4"
+                    BorderBrush="{DynamicResource TextBrush}" Visibility="Hidden" />
+                <ContentPresenter Margin="{TemplateBinding Padding}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Grid>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Over" Property="Visibility" Value="Visible" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="Waiting" Property="Visibility" Value="Visible" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
       </Style>
 
       <Style x:Key="LinkButton" TargetType="Button">
@@ -310,7 +336,8 @@
           <TextBlock Text="{ui:Text heading_shortcut}" Style="{StaticResource Heading}" />
           <DockPanel>
             <ui:HotKeyBox x:Name="Keys" Margin="0,0,10,0" VerticalAlignment="Center" />
-            <TextBlock Text="{ui:Text hint_keys_press}" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+            <TextBlock x:Name="KeyPrompt" Text="{ui:Text hint_keys_press}" Style="{StaticResource Dim}"
+                VerticalAlignment="Center" />
           </DockPanel>
           <TextBlock x:Name="KeyHint" Text="{ui:Text hint_keys_not_allowed}" FontSize="13" TextWrapping="Wrap"
               Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />

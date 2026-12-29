@@ -70,6 +70,16 @@ namespace LightDarkToggle.UI
             return HotKeyPress.Refused;
         }
 
+        /// <summary>
+        /// The key that was pressed: Alt combinations arrive as Key.System, and some keyboard layouts hide
+        /// the key another way.
+        /// </summary>
+        public static Key Resolve(Key key, Key systemKey, Key deadCharKey, Key imeKey) =>
+            key == Key.System ? systemKey
+            : key == Key.DeadCharProcessed ? deadCharKey
+            : key == Key.ImeProcessed ? imeKey
+            : key;
+
         /// <summary>Takes a key press. False if it was left alone.</summary>
         public bool Press(Key key, ModifierKeys modifiers)
         {
@@ -88,11 +98,7 @@ namespace LightDarkToggle.UI
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
-            // Alt combinations arrive as Key.System, and some keyboard layouts hide the key another way.
-            var key = e.Key == Key.System ? e.SystemKey
-                : e.Key == Key.DeadCharProcessed ? e.DeadCharProcessedKey
-                : e.Key == Key.ImeProcessed ? e.ImeProcessedKey
-                : e.Key;
+            var key = Resolve(e.Key, e.SystemKey, e.DeadCharProcessedKey, e.ImeProcessedKey);
             if (Press(key, Keyboard.Modifiers))
             {
                 e.Handled = true;

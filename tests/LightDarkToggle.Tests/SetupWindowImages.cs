@@ -26,15 +26,24 @@ namespace LightDarkToggle.Tests
     {
         private static readonly string[] Languages = { English, Spanish };
 
-        [Fact]
+        private const string FolderVariable = "LIGHTDARKTOGGLE_IMAGES";
+
+        /// <summary>A test that shows as skipped when there is nowhere to write the images.</summary>
+        private sealed class ImagesFactAttribute : FactAttribute
+        {
+            public ImagesFactAttribute()
+            {
+                if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(FolderVariable)))
+                {
+                    Skip = FolderVariable + " is not set.";
+                }
+            }
+        }
+
+        [ImagesFact]
         public void Write_images_when_asked()
         {
-            var folder = Environment.GetEnvironmentVariable("LIGHTDARKTOGGLE_IMAGES");
-            if (string.IsNullOrWhiteSpace(folder))
-            {
-                return;
-            }
-
+            var folder = Environment.GetEnvironmentVariable(FolderVariable)!;
             Directory.CreateDirectory(folder);
             foreach (var culture in Languages)
             {
@@ -43,6 +52,9 @@ namespace LightDarkToggle.Tests
                 {
                     var theme = dark ? "dark" : "light";
                     Picture(folder, $"compact-{theme}-{language}", culture, dark);
+                    Picture(
+                        folder, $"keys-waiting-{theme}-{language}", culture, dark,
+                        model => model.IsExpanded = true, waitForKeys: true);
                     Picture(folder, $"full-{theme}-{language}", culture, dark, model => model.IsExpanded = true);
                     Picture(
                         folder, $"details-{theme}-{language}", culture, dark, model => model.IsExpanded = true,
@@ -74,7 +86,8 @@ namespace LightDarkToggle.Tests
         // Draws one state at 100% and at 200%.
         private static void Picture(
             string folder, string name, string culture, bool dark, Action<SetupViewModel>? before = null,
-            double height = 2000, bool install = false, Action<SetupViewModel>? after = null, bool taken = false, bool details = false) =>
+            double height = 2000, bool install = false, Action<SetupViewModel>? after = null, bool taken = false, bool details = false,
+            bool waitForKeys = false) =>
             Run(culture, box =>
             {
                 Dark(box, dark);
@@ -91,6 +104,11 @@ namespace LightDarkToggle.Tests
                 before?.Invoke(model);
                 after?.Invoke(model);
                 Pump();
+                if (waitForKeys)
+                {
+                    Assert.True(Part<HotKeyBox>(window, "Keys").Focus());
+                    Pump();
+                }
 
                 var root = (FrameworkElement)window.Content;
                 if (details)

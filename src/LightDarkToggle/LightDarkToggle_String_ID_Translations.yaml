@@ -125,11 +125,11 @@ strings:
   name_preview_colored:
     context: "Read aloud by screen readers for a preview picture. {0} is Light mode or Dark mode."
     eng: "{0} preview: the taskbar and title bars use the accent color"
-    spa: "Vista previa del {0}: la barra de tareas y las barras de título usan el color de énfasis"
+    spa: "{0}, vista previa: la barra de tareas y las barras de título usan el color de énfasis"
   name_preview_plain:
     context: "Read aloud by screen readers for a preview picture. {0} is Light mode or Dark mode."
     eng: "{0} preview: the taskbar and title bars do not use the accent color"
-    spa: "Vista previa del {0}: la barra de tareas y las barras de título no usan el color de énfasis"
+    spa: "{0}, vista previa: la barra de tareas y las barras de título no usan el color de énfasis"
   label_summary_color:
     context: "A label in the summary of the first view."
     eng: "Color"
@@ -198,6 +198,10 @@ strings:
     context: "Beside the box that records the shortcut keys."
     eng: "Click the box, then press the keys you want."
     spa: "Haga clic en el cuadro y presione las teclas que desee."
+  hint_keys_waiting:
+    context: "Replaces the hint beside the box that records the shortcut keys while the box is waiting for them."
+    eng: "Waiting: press the keys now."
+    spa: "En espera: presione las teclas ahora."
   name_hotkey:
     context: "Read aloud by screen readers for the box that records the shortcut keys. {0} is the keys."
     eng: "Keyboard shortcut: {0}"
@@ -240,8 +244,8 @@ strings:
     spa: "Configuración de Windows"
   details_mode:
     context: "In the list of changes."
-    eng: "Light or dark mode: it changes only when you use \"Try it\" or the shortcut."
-    spa: "Modo claro u oscuro: solo cambia cuando usa «Probar» o el atajo."
+    eng: "Light or dark mode: it changes only when you use \"Try it\", the shortcut keys, the desktop icon or the Start menu entry."
+    spa: "Modo claro u oscuro: solo cambia cuando usa «Probar», las teclas del atajo, el icono del escritorio o la entrada del menú Inicio."
   details_accent_shown:
     context: "In the list of changes."
     eng: "Whether the accent color shows on Start, the taskbar and title bars: on or off in each mode, as you tick the boxes."

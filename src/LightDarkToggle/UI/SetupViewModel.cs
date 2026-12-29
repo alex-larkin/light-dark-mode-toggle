@@ -38,6 +38,10 @@ namespace LightDarkToggle.UI
         private readonly string sourceExe;
         private readonly ILog log;
         private readonly Func<Action, bool> inTurn;
+        private readonly Func<Action, bool> inTurnAtOnce;
+
+        // True while Install, Save or Update runs.
+        private bool applying;
 
         private bool isInstalled;
         private bool isUpdate;
@@ -64,9 +68,13 @@ namespace LightDarkToggle.UI
         /// Runs an action that changes the theme or the installation while nothing else does. It returns
         /// false, without running it, if something else still was. The default just runs it.
         /// </param>
+        /// <param name="inTurnAtOnce">
+        /// The same, for signing out, which must not be held up. The default is <paramref name="inTurn"/>.
+        /// </param>
         public SetupViewModel(
             Installer installer, IHotKeyProbe probe, InstallPaths paths, WindowsTheme theme, OriginalThemeStore store,
-            Version running, string sourceExe, ILog log, Func<Action, bool>? inTurn = null)
+            Version running, string sourceExe, ILog log, Func<Action, bool>? inTurn = null,
+            Func<Action, bool>? inTurnAtOnce = null)
         {
             this.installer = installer;
             this.probe = probe;
@@ -81,6 +89,7 @@ namespace LightDarkToggle.UI
                 action();
                 return true;
             });
+            this.inTurnAtOnce = inTurnAtOnce ?? this.inTurn;
 
             var state = installer.State(running);
             isInstalled = state != InstallState.NotInstalled;
@@ -265,7 +274,22 @@ namespace LightDarkToggle.UI
         }
 
         /// <summary>Puts back what "Try it" changed, unless it has been installed or saved since. Never throws.</summary>
-        public void Closing()
+        public void Closing() => PutBack(inTurn);
+
+        /// <summary>
+        /// The same as <see cref="Closing"/>, for when Windows is signing out or shutting down. Never
+        /// throws.
+        /// </summary>
+        public void SigningOut()
+        {
+            // What is being installed is kept; putting back what was tried would undo part of it.
+            if (!applying)
+            {
+                PutBack(inTurnAtOnce);
+            }
+        }
+
+        private void PutBack(Func<Action, bool> turn)
         {
             if (!trial.IsActive)
             {
@@ -274,7 +298,7 @@ namespace LightDarkToggle.UI
 
             try
             {
-                if (!inTurn(trial.Cancel))
+                if (!turn(trial.Cancel))
                 {
                     log.Error("Still busy, so what was tried was not put back.");
                 }
@@ -294,6 +318,7 @@ namespace LightDarkToggle.UI
         private void Apply()
         {
             var tried = trial.IsActive;
+            applying = true;
             try
             {
                 // So that a tried color is not taken for one chosen in Windows.
@@ -318,10 +343,12 @@ namespace LightDarkToggle.UI
                     theme.Announce();
                 }
 
+                applying = false;
                 throw;
             }
 
             trial.Keep();
+            applying = false;
         }
 
         private void ShowInstalled()
