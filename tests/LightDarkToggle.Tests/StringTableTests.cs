@@ -92,6 +92,8 @@ namespace LightDarkToggle.Tests
         [InlineData("es-ES", "spa")]
         [InlineData("en-US", "eng")]
         [InlineData("fr-FR", "fra")]
+        [InlineData("quz-PE", "quz")]
+        [InlineData("quz-BO", "quz")]
         public void Maps_windows_language(string culture, string code) =>
             Assert.Equal(code, StringTable.LanguageFor(new CultureInfo(culture)));
     }

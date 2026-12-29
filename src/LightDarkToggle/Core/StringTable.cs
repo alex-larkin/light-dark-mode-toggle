@@ -70,7 +70,13 @@ namespace LightDarkToggle.Core
         }
 
         /// <summary>The ISO 639-3 code the translations file uses for a Windows display language.</summary>
-        public static string LanguageFor(CultureInfo culture) => culture.ThreeLetterISOLanguageName;
+        public static string LanguageFor(CultureInfo culture)
+        {
+            // A three-letter culture name is already the ISO 639-3 code. .NET Framework's own property
+            // reports a different Quechua language for some of them (quz-PE gives qup, quz-BO gives qub).
+            var subtag = culture.Name.Split('-')[0];
+            return subtag.Length == 3 ? subtag : culture.ThreeLetterISOLanguageName;
+        }
 
         public static StringTable Parse(string yaml)
         {
