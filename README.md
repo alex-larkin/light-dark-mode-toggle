@@ -115,7 +115,7 @@ light_mode_use_accent: false
 - `accent_color`: a color such as `"#E81123"`, or `windows`.
 - `dark_mode_use_accent` and `light_mode_use_accent`: `true` or `false`.
 - All three lines must be there.
-- Changing the color to `windows` in this file leaves the current color in place. To get your original color back, click **Save** in the window.
+- Changing the color to `windows` in this file leaves the current color in place. To get your original color back, choose **Use my Windows color** in the window and click **Save**.
 
 Save the file. The change applies the next time you switch. The icon changes color only when you click **Save** in the window.
 

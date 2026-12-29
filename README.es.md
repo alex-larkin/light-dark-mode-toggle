@@ -115,7 +115,7 @@ light_mode_use_accent: false
 - `accent_color`: un color como `"#E81123"`, o la palabra `windows` para conservar el color de Windows.
 - `dark_mode_use_accent` (modo oscuro) y `light_mode_use_accent` (modo claro): `true` (sí) o `false` (no).
 - Las tres líneas tienen que estar.
-- Si cambia el color a `windows` en este archivo, el color actual se queda como está. Para recuperar su color original, haga clic en **Guardar** en la ventana.
+- Si cambia el color a `windows` en este archivo, el color actual se queda como está. Para recuperar su color original, elija **Usar mi color de Windows** en la ventana y haga clic en **Guardar**.
 
 Guarde el archivo. El cambio se aplica la próxima vez que cambie de modo. El icono cambia de color solo cuando hace clic en **Guardar** en la ventana.
 
