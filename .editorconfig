@@ -5,3 +5,14 @@ root = true
 # Needs an EditorConfig-aware editor (VS Code: the EditorConfig extension; Notepad++: its plugin).
 [*.{ps1,psm1,psd1}]
 charset = utf-8-bom
+
+[*.{cs,xaml}]
+charset = utf-8
+indent_style = space
+indent_size = 4
+
+# The translations reader accepts only two-space indentation, never tabs.
+[*.{yaml,csproj,manifest}]
+charset = utf-8
+indent_style = space
+indent_size = 2

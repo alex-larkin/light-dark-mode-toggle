@@ -1,0 +1,16 @@
+# Written by Claude (Claude Sonnet 5.6) on 28 Dec, 2026, for Alex Larkin.
+# Copyright © 2026 SIL Global
+# SPDX-License-Identifier: MIT
+meta:
+  fallbacks:
+    eng:
+    spa: eng
+strings:
+  label_changes_notice:
+    context: "Shown next to the \"Try it\" and \"Install\" buttons, before anything is changed."
+    eng: "\"Try it\" and \"Install\" change your Windows theme and color settings right away. Install also adds a desktop icon, two Start menu entries and a keyboard shortcut. You can uninstall at any time."
+    spa: «Probar» e «Instalar» cambian de inmediato el tema y los colores de Windows. Instalar también agrega un icono en el escritorio, dos entradas en el menú Inicio y un atajo de teclado. Puede desinstalarlo en cualquier momento.
+  label_how_to_uninstall:
+    context: The path through Windows Settings; use the names Windows itself shows in that language.
+    eng: "To uninstall: Windows Settings > Apps > Installed apps > Light Dark Toggle > Uninstall."
+    spa: "Para desinstalar: Configuración de Windows > Aplicaciones > Aplicaciones instaladas > Light Dark Toggle > Desinstalar."
