@@ -52,8 +52,8 @@ namespace LightDarkToggle.Tests
         public static void Run(Action<InstallSandbox> test) =>
             InTemporaryFolder(folder => test(new InstallSandbox(folder)));
 
-        public Installer Installer(Version? version = null) => new Installer(
-            Paths, Windows.Registry, Shortcuts, Windows.Theme, WriteIcon, version ?? Running, Log)
+        public Installer Installer(Version? version = null, WindowsTheme? theme = null) => new Installer(
+            Paths, Windows.Registry, Shortcuts, theme ?? Windows.Theme, WriteIcon, version ?? Running, Log)
         {
             LockedFileWait = TimeSpan.FromMilliseconds(50),
         };

@@ -11,7 +11,8 @@ namespace LightDarkToggle.Core
 {
     /// <summary>
     /// The Windows light or dark mode and accent color. The methods that change something only write
-    /// values; call <see cref="Announce"/> once, after all of them.
+    /// values; call <see cref="Announce"/> once, after all of them. In the app that only notes the change,
+    /// which is announced when its <see cref="Turn"/> is over.
     /// <para>
     /// Shortly after theme values are written, Windows can put an old accent back for a few milliseconds.
     /// So whatever writes the theme and may read it again does both inside one <see cref="AsOneChange"/>.

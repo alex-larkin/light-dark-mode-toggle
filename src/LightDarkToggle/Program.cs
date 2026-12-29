@@ -8,7 +8,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Threading;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using LightDarkToggle.Core;
@@ -71,10 +70,10 @@ namespace LightDarkToggle
             try
             {
                 var registry = new WindowsRegistry();
-                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var (theme, turn) = NewTheme(registry, log);
                 var applier = new AccentApplier(theme, new OriginalThemeStore(registry));
                 var settingsPath = InstallPaths.SettingsPathForCurrentUser();
-                return InTurn(log, () => ToggleCommand.Run(theme, applier, settingsPath, log), TurnWait) ? 0 : Failed;
+                return turn.Run(() => ToggleCommand.Run(theme, applier, settingsPath, log), TurnWait) ? 0 : Failed;
             }
             catch (Exception e)
             {
@@ -92,10 +91,10 @@ namespace LightDarkToggle
             {
                 var paths = InstallPaths.ForCurrentUser();
                 var registry = new WindowsRegistry();
-                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var (theme, turn) = NewTheme(registry, log);
                 var installer = NewInstaller(paths, registry, theme, log);
                 var installed = false;
-                var ran = InTurn(log, () => installed = QuietInstall.Run(
+                var ran = turn.Run(() => installed = QuietInstall.Run(
                     installer, HotKeyProbe.ForCurrentUser(), paths, theme, RunningVersion, RunningExe, log), TurnWait);
                 return ran && installed ? 0 : Failed;
             }
@@ -113,7 +112,7 @@ namespace LightDarkToggle
             {
                 var paths = InstallPaths.ForCurrentUser();
                 var registry = new WindowsRegistry();
-                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var (theme, turn) = NewTheme(registry, log);
                 var installer = NewInstaller(paths, registry, theme, log);
 
                 // An older copy only hands over. The installed exe itself is never "older" than what is
@@ -138,7 +137,7 @@ namespace LightDarkToggle
                     return 0;
                 }
 
-                return ShowSetup(log, paths, registry, theme, installer);
+                return ShowSetup(log, paths, registry, theme, turn, installer);
             }
             catch (Exception e)
             {
@@ -151,12 +150,12 @@ namespace LightDarkToggle
         // Everything that needs WPF, which a toggle must not load.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int ShowSetup(
-            ILog log, InstallPaths paths, IRegistry registry, WindowsTheme theme, Installer installer)
+            ILog log, InstallPaths paths, IRegistry registry, WindowsTheme theme, Turn turn, Installer installer)
         {
             var model = new SetupViewModel(
                 installer, HotKeyProbe.ForCurrentUser(), paths, theme, new OriginalThemeStore(registry),
-                RunningVersion, RunningExe, log, action => InTurn(log, action, TurnWait),
-                action => InTurn(log, action, SignOutWait));
+                RunningVersion, RunningExe, log, action => turn.Run(action, TurnWait),
+                action => turn.Run(action, SignOutWait));
             var window = new SetupWindow(model) { StartUninstall = () => HandOffUninstall(log, quiet: false) };
             window.SourceInitialized += (_, __) =>
                 SingleWindow.Mark(new WindowInteropHelper(window).Handle, WindowMarker);
@@ -242,10 +241,10 @@ namespace LightDarkToggle
             {
                 WaitForExit(firstProcess, log);
                 var registry = new WindowsRegistry();
-                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var (theme, turn) = NewTheme(registry, log);
                 var installer = NewInstaller(InstallPaths.ForCurrentUser(), registry, theme, log);
                 var result = default(UninstallResult);
-                var ran = InTurn(log, () => result = installer.Uninstall(), TurnWait);
+                var ran = turn.Run(() => result = installer.Uninstall(), TurnWait);
                 if (ran && result == UninstallResult.Finished)
                 {
                     if (!quiet)
@@ -295,33 +294,12 @@ namespace LightDarkToggle
             }
         }
 
-        // Runs the action while no toggle, install or uninstall is running. False, without running it, if
-        // one still was after the wait.
-        private static bool InTurn(ILog log, Action action, TimeSpan wait)
+        // The theme, and the turns in which it is changed: one toggle, install or uninstall at a time. What
+        // a turn changed is announced after it, and the process does not end before that is done.
+        private static (WindowsTheme Theme, Turn Turn) NewTheme(IRegistry registry, ILog log)
         {
-            using var mutex = new Mutex(false, ToggleMutex);
-            try
-            {
-                if (!mutex.WaitOne(wait))
-                {
-                    log.Error("Light Dark Toggle was still busy, so this did nothing.");
-                    return false;
-                }
-            }
-            catch (AbandonedMutexException)
-            {
-                // The earlier process died; the mutex is now ours.
-            }
-
-            try
-            {
-                action();
-                return true;
-            }
-            finally
-            {
-                mutex.ReleaseMutex();
-            }
+            var announcer = new Announcer(new SettingsBroadcaster(), log);
+            return (new WindowsTheme(registry, announcer), new Turn(ToggleMutex, announcer, log));
         }
 
         private static Installer NewInstaller(InstallPaths paths, IRegistry registry, WindowsTheme theme, ILog log) =>
