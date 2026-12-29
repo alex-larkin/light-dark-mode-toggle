@@ -33,6 +33,29 @@ namespace LightDarkToggle.Tests
             Assert.Equal(Path.Combine(programs, "Light Dark Toggle Settings.lnk"), paths.SettingsShortcut);
         }
 
+        // A missing Desktop or Start menu folder must not stop a toggle.
+        [Fact]
+        public void Log_and_settings_need_only_their_own_folder()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "never created");
+            var paths = InstallPaths.Under(root);
+
+            Assert.Equal(
+                paths.LogPath,
+                InstallPaths.LogPathFor(Only(Environment.SpecialFolder.LocalApplicationData, root, "LocalAppData")));
+            Assert.Equal(
+                paths.SettingsPath,
+                InstallPaths.SettingsPathFor(Only(Environment.SpecialFolder.ApplicationData, root, "AppData")));
+        }
+
+        // An empty folder would make a relative path.
+        [Fact]
+        public void An_empty_folder_is_refused()
+        {
+            Assert.Throws<DirectoryNotFoundException>(() => InstallPaths.LogPathFor(_ => string.Empty));
+            Assert.Throws<DirectoryNotFoundException>(() => InstallPaths.SettingsPathFor(_ => string.Empty));
+        }
+
         [Fact]
         public void Under_keeps_everything_inside_the_root()
         {
@@ -47,5 +70,12 @@ namespace LightDarkToggle.Tests
                 },
                 path => Assert.StartsWith(root + @"\", path));
         }
+
+        private static Func<Environment.SpecialFolder, string> Only(
+            Environment.SpecialFolder expected, string root, string name) => folder =>
+        {
+            Assert.Equal(expected, folder);
+            return Path.Combine(root, name);
+        };
     }
 }

@@ -19,6 +19,18 @@ namespace LightDarkToggle.Core
         RunningIsOlder,
     }
 
+    /// <summary>How far <see cref="Installer.Uninstall"/> got.</summary>
+    public enum UninstallResult
+    {
+        Finished,
+
+        /// <summary>The exe or the installed apps entry is still there, so uninstalling can be run again.</summary>
+        AppRemains,
+
+        /// <summary>The app is gone, but the original colors could not be put back. Their backup is kept.</summary>
+        ColorsNotRestored,
+    }
+
     /// <summary>Something the user can put right; <see cref="StringId"/> says what.</summary>
     public sealed class InstallException : Exception
     {
@@ -122,9 +134,10 @@ namespace LightDarkToggle.Core
 
         /// <summary>
         /// Removes the app and brings back the original accent, staying in the current mode. Throws, having
-        /// removed nothing, if the exe is in use. After that it carries on past whatever fails.
+        /// removed nothing, if the exe is in use. After that it carries on past whatever fails, and says
+        /// what is left. An app that remains is reported ahead of colors that were not restored.
         /// </summary>
-        public void Uninstall()
+        public UninstallResult Uninstall()
         {
             if (!WaitUntilFree(paths.ExePath))
             {
@@ -133,7 +146,7 @@ namespace LightDarkToggle.Core
 
             // First, so that whatever fails from here on is in a new log that stays.
             Delete(paths.LogPath);
-            RestoreTheme();
+            var restored = RestoreTheme();
 
             Delete(paths.ToggleShortcut);
             Delete(paths.SettingsShortcut);
@@ -161,10 +174,13 @@ namespace LightDarkToggle.Core
             RemoveIfEmpty(paths.SettingsFolder);
 
             // Last, and only once the exe is gone, so that an unfinished uninstall can be run again.
-            if (!File.Exists(paths.ExePath))
+            if (File.Exists(paths.ExePath)
+                || !BestEffort("remove the installed apps entry", () => registry.DeleteKey(UninstallKey)))
             {
-                BestEffort("remove the installed apps entry", () => registry.DeleteKey(UninstallKey));
+                return UninstallResult.AppRemains;
             }
+
+            return restored ? UninstallResult.Finished : UninstallResult.ColorsNotRestored;
         }
 
         private static Version ThreeParts(Version v) => new Version(v.Major, v.Minor, Math.Max(v.Build, 0));
@@ -321,15 +337,19 @@ namespace LightDarkToggle.Core
             }
         }
 
-        private void RestoreTheme()
+        // False if the original accent could not be put back.
+        private bool RestoreTheme()
         {
-            // A failed restore keeps the backup, so that it can still be finished later.
-            var restored = BestEffort("restore the accent color", applier.RestoreOriginalAccent);
+            // Tried twice. A failed restore keeps the backup, so that it can still be finished later.
+            var restored = BestEffort("restore the accent color", applier.RestoreOriginalAccent)
+                || BestEffort("restore the accent color on a second try", applier.RestoreOriginalAccent);
             BestEffort("announce the theme", theme.Announce);
             if (restored)
             {
                 BestEffort("remove the app's registry key", store.Clear);
             }
+
+            return restored;
         }
 
         // True if there is no file there, or nothing has it open.

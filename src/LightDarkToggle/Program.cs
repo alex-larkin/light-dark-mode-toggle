@@ -65,7 +65,7 @@ namespace LightDarkToggle
                 var registry = new WindowsRegistry();
                 var theme = new WindowsTheme(registry, new SettingsBroadcaster());
                 var applier = new AccentApplier(theme, new OriginalThemeStore(registry));
-                var settingsPath = InstallPaths.ForCurrentUser().SettingsPath;
+                var settingsPath = InstallPaths.SettingsPathForCurrentUser();
                 return InTurn(log, () => ToggleCommand.Run(theme, applier, settingsPath, log)) ? 0 : Failed;
             }
             catch (Exception e)
@@ -145,7 +145,9 @@ namespace LightDarkToggle
                 var registry = new WindowsRegistry();
                 var theme = new WindowsTheme(registry, new SettingsBroadcaster());
                 var installer = NewInstaller(InstallPaths.ForCurrentUser(), registry, theme, log);
-                if (InTurn(log, installer.Uninstall))
+                var result = default(UninstallResult);
+                var ran = InTurn(log, () => result = installer.Uninstall());
+                if (ran && result == UninstallResult.Finished)
                 {
                     if (!quiet)
                     {
@@ -155,7 +157,9 @@ namespace LightDarkToggle
                     return 0;
                 }
 
-                problem = "error_uninstall_failed";
+                problem = !ran ? "error_uninstall_failed"
+                    : result == UninstallResult.AppRemains ? "error_uninstall_incomplete"
+                    : "error_uninstall_colors";
             }
             catch (InstallException e)
             {

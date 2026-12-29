@@ -9,18 +9,37 @@ using LightDarkToggle.Core;
 namespace LightDarkToggle.Platform
 {
     /// <summary>A small log file that starts over when it grows past its cap.</summary>
-    internal sealed class FileLog : ILog
+    public sealed class FileLog : ILog
     {
         private const long MaximumBytes = 256 * 1024;
 
-        private readonly string path;
+        private readonly string? path;
 
-        public FileLog(string path) => this.path = path;
+        private FileLog(string? path) => this.path = path;
 
-        public static FileLog ForCurrentUser() => new FileLog(InstallPaths.ForCurrentUser().LogPath);
+        public static FileLog ForCurrentUser() => At(InstallPaths.LogPathForCurrentUser);
+
+        /// <summary>Never throws: if the location cannot be found, the log records nothing.</summary>
+        public static FileLog At(Func<string> location)
+        {
+            try
+            {
+                return new FileLog(location());
+            }
+            catch (Exception)
+            {
+                // There is nowhere to report this, and it must not stop the command.
+                return new FileLog(null);
+            }
+        }
 
         public void Error(string message, Exception? e = null)
         {
+            if (path == null)
+            {
+                return;
+            }
+
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));

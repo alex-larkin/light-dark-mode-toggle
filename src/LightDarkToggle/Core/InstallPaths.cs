@@ -19,10 +19,10 @@ namespace LightDarkToggle.Core
         {
             ProgramFolder = Path.Combine(local, "Programs", AppFolder);
             ExePath = Path.Combine(ProgramFolder, ExeName);
-            SettingsFolder = Path.Combine(roaming, AppFolder);
-            SettingsPath = Path.Combine(SettingsFolder, "settings.yaml");
-            DataFolder = Path.Combine(local, AppFolder);
-            LogPath = Path.Combine(DataFolder, "log.txt");
+            SettingsFolder = SettingsFolderIn(roaming);
+            SettingsPath = SettingsFileIn(SettingsFolder);
+            DataFolder = DataFolderIn(local);
+            LogPath = LogFileIn(DataFolder);
             ToggleShortcut = Path.Combine(startMenu, ToggleName);
             SettingsShortcut = Path.Combine(startMenu, SettingsName);
             DesktopShortcut = Path.Combine(desktop, ToggleName);
@@ -50,10 +50,24 @@ namespace LightDarkToggle.Core
         public string DesktopShortcut { get; }
 
         public static InstallPaths ForCurrentUser() => new InstallPaths(
-            Folder(Environment.SpecialFolder.LocalApplicationData),
-            Folder(Environment.SpecialFolder.ApplicationData),
-            Folder(Environment.SpecialFolder.Programs),
-            Folder(Environment.SpecialFolder.DesktopDirectory));
+            Folder(AskWindows, Environment.SpecialFolder.LocalApplicationData),
+            Folder(AskWindows, Environment.SpecialFolder.ApplicationData),
+            Folder(AskWindows, Environment.SpecialFolder.Programs),
+            Folder(AskWindows, Environment.SpecialFolder.DesktopDirectory));
+
+        /// <summary><see cref="LogPath"/> alone, so that no other folder can get in the way.</summary>
+        public static string LogPathForCurrentUser() => LogPathFor(AskWindows);
+
+        /// <summary><see cref="SettingsPath"/> alone, so that no other folder can get in the way.</summary>
+        public static string SettingsPathForCurrentUser() => SettingsPathFor(AskWindows);
+
+        /// <param name="ask">Says where a Windows folder is; empty if it cannot.</param>
+        public static string LogPathFor(Func<Environment.SpecialFolder, string> ask) =>
+            LogFileIn(DataFolderIn(Folder(ask, Environment.SpecialFolder.LocalApplicationData)));
+
+        /// <param name="ask">Says where a Windows folder is; empty if it cannot.</param>
+        public static string SettingsPathFor(Func<Environment.SpecialFolder, string> ask) =>
+            SettingsFileIn(SettingsFolderIn(Folder(ask, Environment.SpecialFolder.ApplicationData)));
 
         /// <summary>The same layout inside one folder, for tests.</summary>
         public static InstallPaths Under(string root) => new InstallPaths(
@@ -62,10 +76,21 @@ namespace LightDarkToggle.Core
             Path.Combine(root, "Start Menu", "Programs"),
             Path.Combine(root, "Desktop"));
 
+        private static string DataFolderIn(string local) => Path.Combine(local, AppFolder);
+
+        private static string LogFileIn(string dataFolder) => Path.Combine(dataFolder, "log.txt");
+
+        private static string SettingsFolderIn(string roaming) => Path.Combine(roaming, AppFolder);
+
+        private static string SettingsFileIn(string settingsFolder) => Path.Combine(settingsFolder, "settings.yaml");
+
+        private static string AskWindows(Environment.SpecialFolder folder) =>
+            Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+
         // An empty answer would turn every path built on it into a relative one.
-        private static string Folder(Environment.SpecialFolder folder)
+        private static string Folder(Func<Environment.SpecialFolder, string> ask, Environment.SpecialFolder folder)
         {
-            var path = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+            var path = ask(folder);
             return path.Length > 0
                 ? path
                 : throw new DirectoryNotFoundException($"Windows did not say where the {folder} folder is.");

@@ -384,11 +384,11 @@ namespace LightDarkToggle.Tests
         public void Uninstall_twice_is_harmless() => Run(box =>
         {
             Old(box);
-            box.Installer().Uninstall();
+            Assert.Equal(UninstallResult.Finished, box.Installer().Uninstall());
             var disk = box.Disk();
             var registry = box.Windows.Registry.Dump();
 
-            box.Installer().Uninstall();
+            Assert.Equal(UninstallResult.Finished, box.Installer().Uninstall());
 
             Assert.Equal(disk, box.Disk());
             Assert.Equal(registry, box.Windows.Registry.Dump());
@@ -430,20 +430,83 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void Uninstall_that_cannot_restore_the_accent_keeps_the_backup() => Run(box =>
+        public void Uninstall_retries_a_failed_accent_restore() => Run(box =>
         {
             Old(box);
             box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "AccentPalette");
 
-            box.Installer().Uninstall();
+            Assert.Equal(UninstallResult.Finished, box.Installer().Uninstall());
+
+            Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+            Assert.Equal(FakeWindows.WindowsPalette(), box.Windows.Registry.Value(FakeWindows.Accent, "AccentPalette"));
+            Assert.Null(box.Windows.Store.Load());
+            Assert.Single(box.Log.Errors);
+        });
+
+        [Fact]
+        public void Uninstall_that_cannot_restore_the_accent_keeps_the_backup() => Run(box =>
+        {
+            Old(box);
+            box.Windows.Registry.Writing = FailAlways(FakeWindows.Accent, "AccentPalette");
+
+            Assert.Equal(UninstallResult.ColorsNotRestored, box.Installer().Uninstall());
 
             Assert.NotNull(box.Windows.Store.Load());
             Assert.False(File.Exists(box.Paths.ExePath));
-            Assert.Single(box.Log.Errors);
+            Assert.Null(box.Windows.Registry.Get(UninstallKey, "DisplayName"));
+            Assert.Equal(2, box.Log.Errors.Count);
 
-            box.Installer().Uninstall();
+            box.Windows.Registry.Writing = null;
+            Assert.Equal(UninstallResult.Finished, box.Installer().Uninstall());
             Assert.Null(box.Windows.Store.Load());
             Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+        });
+
+        // As when the shortcut key is pressed just after the check, and that toggle then waits its turn.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Uninstall_that_cannot_delete_the_exe_can_be_run_again(bool colorsFailToo) => Run(box =>
+        {
+            Old(box);
+            FileStream? held = null;
+            var alsoFail = FailAlways(FakeWindows.Accent, "AccentPalette");
+            box.Windows.Registry.Writing = (key, name) =>
+            {
+                held ??= new FileStream(box.Paths.ExePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (colorsFailToo)
+                {
+                    alsoFail(key, name);
+                }
+            };
+
+            try
+            {
+                Assert.Equal(UninstallResult.AppRemains, box.Installer().Uninstall());
+            }
+            finally
+            {
+                held?.Dispose();
+            }
+
+            Assert.True(File.Exists(box.Paths.ExePath));
+            Assert.NotNull(box.Windows.Registry.Get(UninstallKey, "DisplayName"));
+
+            box.Windows.Registry.Writing = null;
+            Assert.Equal(UninstallResult.Finished, box.Installer().Uninstall());
+            Assert.False(File.Exists(box.Paths.ExePath));
+            Assert.Null(box.Windows.Registry.Get(UninstallKey, "DisplayName"));
+        });
+
+        [Fact]
+        public void Uninstall_that_cannot_remove_the_entry_says_the_app_remains() => Run(box =>
+        {
+            Old(box);
+            box.Windows.Registry.FailingKey = UninstallKey;
+
+            Assert.Equal(UninstallResult.AppRemains, box.Installer().Uninstall());
+
+            Assert.False(File.Exists(box.Paths.ExePath));
         });
 
         [Theory]
@@ -488,6 +551,14 @@ namespace LightDarkToggle.Tests
 
         private static RegistryEntry Text(string value) =>
             new RegistryEntry(value, Microsoft.Win32.RegistryValueKind.String);
+
+        private static Action<string, string> FailAlways(string failingKey, string failingName) => (key, name) =>
+        {
+            if (key == failingKey && name == failingName)
+            {
+                throw new IOException("Fake failure on " + name);
+            }
+        };
 
         private static Action<string, string> FailOnce(string failingKey, string failingName)
         {
