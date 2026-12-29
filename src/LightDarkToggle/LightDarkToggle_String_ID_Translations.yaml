@@ -38,3 +38,7 @@ strings:
     context: "A setting has no line in the settings file. {1} is the setting name. Do not translate the setting names or values."
     eng: "The setting \"{1}\" is missing. Add a line with that name, a colon and a value: a color or windows for accent_color, and true or false for the others."
     spa: "Falta el ajuste «{1}». Agregue una línea con ese nombre, dos puntos y un valor: un color o windows para accent_color, y true o false para los demás."
+  error_toggle_failed:
+    context: "A message box shown when the shortcut key could not switch the mode. Use the names Windows Settings itself shows in that language."
+    eng: "Light Dark Toggle could not switch between light and dark mode. You can change it in Windows Settings > Personalization > Colors."
+    spa: "Light Dark Toggle no pudo cambiar entre el modo claro y el modo oscuro. Puede cambiarlo en Configuración de Windows > Personalización > Colores."
