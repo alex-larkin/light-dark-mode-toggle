@@ -62,6 +62,6 @@ namespace LightDarkToggle.Core
             : theme.Accent;
 
         // False for a color the app never wrote, or one changed in Windows since.
-        private bool ColorIsOurs => store.LastWrittenAccent is Rgb written && theme.Accent == written;
+        internal bool ColorIsOurs => store.LastWrittenAccent is Rgb written && theme.Accent == written;
     }
 }

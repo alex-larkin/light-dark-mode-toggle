@@ -75,8 +75,9 @@ namespace LightDarkToggle.Core
 
             if (ChangedInWindows(start))
             {
+                var ours = applier.ColorIsOurs;
                 theme.Restore(start.Theme, ThemeKeys.Prevalence);
-                PutBackRecord(start);
+                PutBackRecord(start, keep: ours);
             }
             else
             {
@@ -97,9 +98,11 @@ namespace LightDarkToggle.Core
 
             try
             {
-                var values = ChangedInWindows(start) ? ThemeKeys.Mode.Concat(ThemeKeys.Prevalence) : ThemeKeys.All;
-                theme.Restore(start.Theme, values);
-                PutBackRecord(start);
+                var changed = ChangedInWindows(start);
+                // Asked before restoring, while the accent is still the one in question.
+                var ours = changed && applier.ColorIsOurs;
+                theme.Restore(start.Theme, changed ? ThemeKeys.Mode.Concat(ThemeKeys.Prevalence) : ThemeKeys.All);
+                PutBackRecord(start, keep: ours);
                 start = null;
             }
             finally
@@ -108,10 +111,11 @@ namespace LightDarkToggle.Core
             }
         }
 
-        // The accent is no longer the one the last try left, so someone picked it in Windows.
+        // The accent is no longer the one the last try left, so someone picked it in Windows, or the
+        // shortcut key wrote it.
         private bool ChangedInWindows(Start from) => theme.Accent != from.Written;
 
-        // The colors picked in Windows become the ones to go back to. A backup made by this trial is from
+        // The new colors become the ones to go back to. A backup made by this trial is from
         // before them, so it goes, and the next change saves a new one.
         private void TakeColorsAsTheyAreNow(Start from)
         {
@@ -119,6 +123,11 @@ namespace LightDarkToggle.Core
             from.Theme = new ThemeSnapshot(ThemeKeys.All.ToDictionary(
                 value => value, value => ThemeKeys.Colors.Contains(value) ? now[value] : from.Theme[value]));
             from.Written = theme.Accent;
+            if (applier.ColorIsOurs)
+            {
+                from.LastWrittenAccent = store.LastWrittenAccent;
+            }
+
             if (!from.HadBackup)
             {
                 theme.Restore(from.Theme, ThemeKeys.Prevalence);
@@ -126,16 +135,17 @@ namespace LightDarkToggle.Core
             }
         }
 
-        // The app's record of what it wrote, as it was before the trial.
-        private void PutBackRecord(Start from)
+        // The app's record of what it wrote, as it was before the trial. It is kept as it is if the
+        // shortcut key wrote the accent since, or uninstalling would take that color for one from Windows.
+        private void PutBackRecord(Start from, bool keep)
         {
-            if (from.HadBackup)
-            {
-                store.LastWrittenAccent = from.LastWrittenAccent;
-            }
-            else
+            if (!from.HadBackup)
             {
                 store.Clear();
+            }
+            else if (!keep)
+            {
+                store.LastWrittenAccent = from.LastWrittenAccent;
             }
         }
 
@@ -154,7 +164,7 @@ namespace LightDarkToggle.Core
             /// <summary>The accent as the last try left it.</summary>
             public Rgb? Written { get; set; }
 
-            public Rgb? LastWrittenAccent { get; }
+            public Rgb? LastWrittenAccent { get; set; }
 
             public bool HadBackup { get; }
         }

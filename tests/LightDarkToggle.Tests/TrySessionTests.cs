@@ -21,6 +21,9 @@ namespace LightDarkToggle.Tests
         private static readonly Rgb Installed = new Rgb(0x10, 0x7C, 0x10);
         private static readonly Rgb ChosenInWindows = new Rgb(0x88, 0x17, 0x98);
 
+        // A color typed into the settings file while the window is open.
+        private static readonly Rgb EditedInFile = new Rgb(0x5C, 0x2D, 0x91);
+
         private readonly FakeWindows windows = new FakeWindows().WithRedAccent();
         private readonly TrySession session;
 
@@ -218,6 +221,76 @@ namespace LightDarkToggle.Tests
             Assert.False(session.IsActive);
             Assert.Equal(tried, windows.Registry.Dump());
             Assert.Equal(1, windows.Broadcaster.Count);
+        }
+
+        [Fact]
+        public void A_color_the_shortcut_wrote_during_a_trial_is_still_ours_after_cancel()
+        {
+            Install();
+            session.Toggle(Chosen);
+            PressShortcut();
+
+            session.Cancel();
+
+            Assert.Equal(EditedInFile, windows.Theme.Accent);
+            AssertUninstallBringsBackRed();
+        }
+
+        [Fact]
+        public void A_color_the_shortcut_wrote_is_still_ours_after_another_try_and_cancel()
+        {
+            Install();
+            session.Toggle(Chosen);
+            PressShortcut();
+            session.Toggle(Chosen);
+
+            session.Cancel();
+
+            Assert.Equal(EditedInFile, windows.Theme.Accent);
+            AssertUninstallBringsBackRed();
+        }
+
+        [Fact]
+        public void Choosing_the_Windows_color_after_the_shortcut_wrote_brings_back_the_original()
+        {
+            Install();
+            session.Toggle(Chosen);
+            PressShortcut();
+
+            // As saving does.
+            session.RestoreColors();
+
+            AssertUninstallBringsBackRed();
+        }
+
+        [Fact]
+        public void A_missing_accent_and_a_missing_record_are_not_taken_for_the_apps_color()
+        {
+            Install();
+            session.Toggle(WindowsColor);
+            windows.Registry.DeleteValue(Dwm, "AccentColor");
+
+            session.Cancel();
+
+            Assert.Equal(Installed, windows.Store.LastWrittenAccent);
+        }
+
+        // What --toggle does in its own process after the settings file was edited.
+        private void PressShortcut()
+        {
+            var theme = new WindowsTheme(windows.Registry, windows.Broadcaster);
+            var applier = new AccentApplier(theme, new OriginalThemeStore(windows.Registry));
+            theme.SetDark(!theme.IsDark);
+            applier.Apply(new Settings(EditedInFile, true, false), theme.IsDark);
+        }
+
+        private void AssertUninstallBringsBackRed()
+        {
+            windows.Applier.RestoreOriginalAccent();
+
+            Assert.Equal(Red, windows.Registry.Value(Dwm, "AccentColor"));
+            Assert.Equal(Red, windows.Registry.Value(Accent, "AccentColorMenu"));
+            Assert.Equal(WindowsPalette(), windows.Registry.Value(Accent, "AccentPalette"));
         }
 
         private void Install() => windows.Applier.Apply(new Settings(Installed, true, false), dark: false);
