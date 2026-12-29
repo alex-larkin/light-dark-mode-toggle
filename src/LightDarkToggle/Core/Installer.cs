@@ -73,29 +73,36 @@ namespace LightDarkToggle.Core
         private readonly InstallPaths paths;
         private readonly IRegistry registry;
         private readonly IShortcuts shortcuts;
+        private readonly IHotKeyProbe probe;
         private readonly WindowsTheme theme;
         private readonly OriginalThemeStore store;
         private readonly AccentApplier applier;
         private readonly Action<string, Rgb> writeIcon;
+        private readonly Action<string> itemChanged;
         private readonly Version version;
         private readonly ILog log;
 
-        // Since the Start menu entry was last deleted here; null if it was not.
+        // Since the Start menu entry was last deleted here (null if it was not), and the keys it had.
         private Stopwatch? sinceEntryDeleted;
+        private HotKey? deletedKeys;
 
+        /// <param name="probe">Asked only whether Windows has let go of a deleted entry's keys.</param>
         /// <param name="writeIcon">Saves the app's icon, in a color, to a path.</param>
+        /// <param name="itemChanged">Tells Windows that what a path shows has changed.</param>
         /// <param name="version">The version of the running app.</param>
         public Installer(
-            InstallPaths paths, IRegistry registry, IShortcuts shortcuts, WindowsTheme theme,
-            Action<string, Rgb> writeIcon, Version version, ILog log)
+            InstallPaths paths, IRegistry registry, IShortcuts shortcuts, IHotKeyProbe probe, WindowsTheme theme,
+            Action<string, Rgb> writeIcon, Action<string> itemChanged, Version version, ILog log)
         {
             this.paths = paths;
             this.registry = registry;
             this.shortcuts = shortcuts;
+            this.probe = probe;
             this.theme = theme;
             store = new OriginalThemeStore(registry);
             applier = new AccentApplier(theme, store);
             this.writeIcon = writeIcon;
+            this.itemChanged = itemChanged;
             this.version = ThreeParts(version);
             this.log = log;
         }
@@ -111,12 +118,24 @@ namespace LightDarkToggle.Core
         public TimeSpan LockedFileWait { get; set; } = TimeSpan.FromSeconds(5);
 
         /// <summary>
-        /// How long after deleting the Start menu entry to create it again. Windows drops a shortcut's keys
-        /// about a second after its file is deleted or changed, even if a new one has been saved by then.
+        /// How long at least after deleting the Start menu entry to create it again. Windows drops a
+        /// shortcut's keys about a second after its file is deleted or changed, even if a new one has been
+        /// saved by then.
         /// </summary>
         public TimeSpan ShortcutRenewalWait { get; set; } = TimeSpan.FromSeconds(3);
 
-        /// <summary>Waits out the rest of that time. Tests look around here, without waiting.</summary>
+        /// <summary>
+        /// The longest to wait, after a deletion, for Windows to let go of the deleted entry's keys. It takes
+        /// longer than usual while Explorer is busy, and it would then drop the keys of a new entry too.
+        /// </summary>
+        public TimeSpan KeysReleaseLimit { get; set; } = TimeSpan.FromSeconds(12);
+
+        /// <summary>
+        /// How long after creating the Start menu entry to change the theme, which keeps Explorer busy.
+        /// </summary>
+        public TimeSpan ShortcutSettleWait { get; set; } = TimeSpan.FromSeconds(2);
+
+        /// <summary>Does all the waiting for the entry. Tests look around here, without waiting.</summary>
         public Action<TimeSpan> Pause { get; set; } = Thread.Sleep;
 
         /// <summary>
@@ -219,6 +238,8 @@ namespace LightDarkToggle.Core
             Delete(paths.SettingsPath);
             Delete(paths.SettingsPath + ".tmp");
             DeleteIcons(keep: null);
+            Delete(paths.ToggleIcon);
+            Delete(paths.ToggleIcon + ".tmp");
             foreach (var guide in Guides)
             {
                 Delete(Path.Combine(paths.DataFolder, guide));
@@ -288,10 +309,12 @@ namespace LightDarkToggle.Core
                 rollback.CreateFolder(paths.DataFolder);
                 rollback.KeepFile(icon);
                 writeIcon(icon, color);
+                WriteToggleIcon(color, rollback);
 
                 // The Start menu entry holds the keys. If it has to change, it is deleted here and created
-                // last, so that the other work is done during the wait.
-                var entry = NewShortcut(paths.ToggleShortcut, ToggleArgument, icon, hotKey);
+                // again before the first theme write, which keeps Explorer too busy to handle the deletion
+                // in time. The other work is done during the wait.
+                var entry = NewShortcut(paths.ToggleShortcut, ToggleArgument, paths.ToggleIcon, hotKey);
                 var renew = !IsAlready(entry);
                 if (renew)
                 {
@@ -309,6 +332,11 @@ namespace LightDarkToggle.Core
                     WriteUninstallEntry(rollback);
                 }
 
+                if (renew)
+                {
+                    CreateEntry(entry);
+                }
+
                 rollback.KeepTheme(theme, store);
                 if (restoreAccent)
                 {
@@ -316,11 +344,6 @@ namespace LightDarkToggle.Core
                 }
 
                 applier.Apply(settings, theme.IsDark);
-                if (renew)
-                {
-                    CreateEntry(entry);
-                }
-
                 theme.Announce();
             }
             catch (Exception e)
@@ -360,6 +383,39 @@ namespace LightDarkToggle.Core
                     ExceptionDispatchInfo.Capture(e).Throw();
                 }
             });
+        }
+
+        // Redrawn in place under one name, so that the Start menu entry can stay as it is.
+        private void WriteToggleIcon(Rgb color, Rollback rollback)
+        {
+            var path = paths.ToggleIcon;
+            var before = File.Exists(path) ? File.ReadAllBytes(path) : null;
+            var changed = false;
+
+            // Pushed first, so that it runs once the old contents are back.
+            rollback.OnUndo(() =>
+            {
+                if (changed)
+                {
+                    TellIconChanged();
+                }
+            });
+            rollback.KeepFile(path);
+            writeIcon(path, color);
+            changed = before == null || !FileSwap.Holds(path, before);
+            if (changed)
+            {
+                TellIconChanged();
+            }
+        }
+
+        // Or Windows would go on showing the old picture. Only the looks, so a problem stops nothing.
+        private void TellIconChanged()
+        {
+            foreach (var path in new[] { paths.ToggleIcon, paths.ToggleShortcut })
+            {
+                BestEffort("tell Windows about the new icon of " + path, () => itemChanged(path));
+            }
         }
 
         private Shortcut NewShortcut(string path, string argument, string icon, HotKey? hotKey) => new Shortcut
@@ -417,9 +473,11 @@ namespace LightDarkToggle.Core
             Directory.CreateDirectory(Path.GetDirectoryName(entry.Path)!);
             shortcuts.Write(entry);
             RememberKeys(null);
+            LetKeysSettle();
         }
 
-        // Its keys have to work again, so it too waits after a deletion.
+        // Its keys have to work again, so it is renewed the same way. The theme has been put back by now,
+        // and is announced soon after this.
         private void PutBackEntry(Shortcut? before, byte[] bytes)
         {
             var path = paths.ToggleShortcut;
@@ -438,23 +496,83 @@ namespace LightDarkToggle.Core
             }
 
             RememberKeys(null);
+            LetKeysSettle();
         }
 
         private void DeleteEntry()
         {
             if (File.Exists(paths.ToggleShortcut))
             {
+                var keys = shortcuts.Read(paths.ToggleShortcut)?.HotKey;
                 File.Delete(paths.ToggleShortcut);
                 sinceEntryDeleted = Stopwatch.StartNew();
+                deletedKeys = keys;
             }
         }
 
+        // After a deletion: the shortest wait, then until Windows has let go of the old keys, which shows
+        // that Explorer has handled the deletion, but no longer than the limit.
         private void WaitForWindows()
         {
-            var left = ShortcutRenewalWait - (sinceEntryDeleted?.Elapsed ?? ShortcutRenewalWait);
-            if (left > TimeSpan.Zero)
+            if (sinceEntryDeleted == null)
             {
-                Pause(left);
+                return;
+            }
+
+            var waited = sinceEntryDeleted.Elapsed;
+            if (waited < ShortcutRenewalWait)
+            {
+                Pause(ShortcutRenewalWait - waited);
+                waited = ShortcutRenewalWait;
+            }
+
+            if (deletedKeys is HotKey keys)
+            {
+                WaitUntilLetGo(keys, waited);
+            }
+        }
+
+        private void WaitUntilLetGo(HotKey keys, TimeSpan waited)
+        {
+            try
+            {
+                while (probe.IsRegisteredElsewhere(keys))
+                {
+                    var left = KeysReleaseLimit - waited;
+                    if (left <= TimeSpan.Zero)
+                    {
+                        log.Error("The old shortcut keys are still registered after the longest wait, so the "
+                            + "Start menu entry is created anyway.");
+                        return;
+                    }
+
+                    var step = left < RetryPause ? left : RetryPause;
+                    Pause(step);
+
+                    // Counted, so that the limit holds even where Pause does not really wait.
+                    waited += step;
+                    if (sinceEntryDeleted!.Elapsed > waited)
+                    {
+                        waited = sinceEntryDeleted.Elapsed;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                // Waiting longer costs only time; creating the entry too soon can cost the keys.
+                log.Error("Could not ask about the old shortcut keys.", e);
+                if (KeysReleaseLimit > waited)
+                {
+                    Pause(KeysReleaseLimit - waited);
+                }
+            }
+        }
+
+        private void LetKeysSettle()
+        {
+            if (ShortcutSettleWait > TimeSpan.Zero)
+            {
+                Pause(ShortcutSettleWait);
             }
         }
 

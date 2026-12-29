@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using LightDarkToggle.Core;
@@ -47,16 +48,26 @@ namespace LightDarkToggle.Tests
 
         public FakeLog Log { get; } = new FakeLog();
 
+        public FakeHotKeyProbe Probe { get; } = new FakeHotKeyProbe();
+
+        /// <summary>The paths Windows was told had changed, in order.</summary>
+        public List<string> Told { get; } = new List<string>();
+
+        public bool TellingFails { get; set; }
+
         public bool IconFails { get; set; }
 
         public static void Run(Action<InstallSandbox> test) =>
             InTemporaryFolder(folder => test(new InstallSandbox(folder)));
 
         public Installer Installer(Version? version = null, WindowsTheme? theme = null) => new Installer(
-            Paths, Windows.Registry, Shortcuts, theme ?? Windows.Theme, WriteIcon, version ?? Running, Log)
+            Paths, Windows.Registry, Shortcuts, Probe, theme ?? Windows.Theme, WriteIcon, Tell,
+            version ?? Running, Log)
         {
             LockedFileWait = TimeSpan.FromMilliseconds(50),
             ShortcutRenewalWait = TimeSpan.Zero,
+            ShortcutSettleWait = TimeSpan.Zero,
+            Pause = _ => { },
         };
 
         public static Settings Chosen(Rgb? color) =>
@@ -81,6 +92,16 @@ namespace LightDarkToggle.Tests
             .ToArray();
 
         public string[] Files() => Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories).ToArray();
+
+        private void Tell(string path)
+        {
+            if (TellingFails)
+            {
+                throw new IOException("Fake failure telling Windows");
+            }
+
+            Told.Add(path);
+        }
 
         private void WriteIcon(string path, Rgb color)
         {

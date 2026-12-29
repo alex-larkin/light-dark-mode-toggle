@@ -35,8 +35,10 @@ namespace LightDarkToggle.Tests
             Assert.All(new[] { toggle, settings, desktop }, s =>
             {
                 Assert.Equal(box.Paths.ExePath, s.Target);
-                Assert.Equal(box.Icon(BlueColor), s.IconPath);
             });
+            Assert.Equal(box.Paths.ToggleIcon, toggle.IconPath);
+            Assert.Equal(box.Icon(BlueColor), settings.IconPath);
+            Assert.Equal(box.Icon(BlueColor), desktop.IconPath);
             Assert.Equal("--toggle", toggle.Arguments);
             Assert.Equal("--settings", settings.Arguments);
             Assert.Equal("--toggle", desktop.Arguments);
@@ -163,7 +165,8 @@ namespace LightDarkToggle.Tests
             var registry = box.Windows.Registry.Dump();
             box.Shortcuts.Reset(failingWrite);
 
-            Assert.Throws<IOException>(() => box.Installer().Update(box.Source, Chosen(GreenColor), Keys));
+            // New keys, so that all three shortcuts are written.
+            Assert.Throws<IOException>(() => box.Installer().Update(box.Source, Chosen(GreenColor), OtherKeys));
 
             Assert.Equal(disk, box.Disk());
             Assert.Equal(registry, box.Windows.Registry.Dump());
@@ -224,7 +227,7 @@ namespace LightDarkToggle.Tests
             Assert.False(File.Exists(box.Icon(BlueColor)));
             Assert.True(File.Exists(stranger));
             Assert.All(
-                new[] { box.Paths.ToggleShortcut, box.Paths.SettingsShortcut, box.Paths.DesktopShortcut },
+                new[] { box.Paths.SettingsShortcut, box.Paths.DesktopShortcut },
                 path => Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(path)!.IconPath));
         });
 
@@ -353,8 +356,10 @@ namespace LightDarkToggle.Tests
             }
 
             File.WriteAllText(box.Paths.SettingsPath + ".tmp", "ours");
-            var stranger = Path.Combine(box.Paths.DataFolder, "notes.txt");
+            File.WriteAllText(box.Paths.ToggleIcon + ".tmp", "ours");
+            var stranger = Path.Combine(box.Paths.DataFolder, "icon-mine.ico");
             File.WriteAllText(stranger, "not ours");
+            Assert.True(File.Exists(box.Paths.ToggleIcon));
 
             box.Installer().Uninstall();
 
@@ -592,12 +597,14 @@ namespace LightDarkToggle.Tests
         public void The_wait_for_a_file_in_use_is_short_unless_raised() => Run(box =>
         {
             var installer = new Installer(
-                box.Paths, box.Windows.Registry, box.Shortcuts, box.Windows.Theme, (path, color) => { }, Running,
-                box.Log);
+                box.Paths, box.Windows.Registry, box.Shortcuts, box.Probe, box.Windows.Theme, (path, color) => { },
+                path => { }, Running, box.Log);
 
             Assert.Equal(TimeSpan.FromSeconds(5), installer.LockedFileWait);
             Assert.Equal(TimeSpan.FromSeconds(20), Core.Installer.UnattendedFileWait);
             Assert.Equal(TimeSpan.FromSeconds(3), installer.ShortcutRenewalWait);
+            Assert.Equal(TimeSpan.FromSeconds(12), installer.KeysReleaseLimit);
+            Assert.Equal(TimeSpan.FromSeconds(2), installer.ShortcutSettleWait);
         });
 
         [Fact]
@@ -697,45 +704,207 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void A_changed_Start_menu_entry_is_deleted_early_and_created_after_the_wait() => Run(box =>
+        public void A_new_color_leaves_the_Start_menu_entry_alone_and_redraws_its_icon() => Run(box =>
         {
             Old(box);
+            var entry = File.ReadAllText(box.Paths.ToggleShortcut);
             box.Shortcuts.Reset(failingWrite: 0);
+            box.Told.Clear();
             var pauses = new List<TimeSpan>();
-
-            Waiting(box, pause =>
+            // Deleting it would fail while it is held open this way.
+            using (new FileStream(box.Paths.ToggleShortcut, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                pauses.Add(pause);
-                Assert.False(File.Exists(box.Paths.ToggleShortcut));
-                // The other work is done during the wait.
-                Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.SettingsShortcut)!.IconPath);
-                Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.DesktopShortcut)!.IconPath);
-                Assert.Equal(GreenColor, box.Windows.Theme.Accent);
-            }).Save(Chosen(GreenColor), Keys); // only the color changes
+                Waiting(box, pauses.Add).Save(Chosen(GreenColor), Keys);
+            }
 
-            AssertAlmostTheWholeWait(Assert.Single(pauses));
-            var toggle = box.Shortcuts.Read(box.Paths.ToggleShortcut)!;
-            Assert.Equal(box.Icon(GreenColor), toggle.IconPath);
-            Assert.Equal(Keys, toggle.HotKey);
-            Assert.Equal(Path.GetFileName(box.Paths.ToggleShortcut), box.Shortcuts.Written.Last());
+            Assert.Empty(pauses);
+            Assert.Equal(entry, File.ReadAllText(box.Paths.ToggleShortcut));
+            Assert.Equal(2, box.Shortcuts.Written.Count); // the Settings shortcut and the desktop icon
+            Assert.Equal(GreenColor.ToHex(), File.ReadAllText(box.Paths.ToggleIcon));
+            Assert.Equal(new[] { box.Paths.ToggleIcon, box.Paths.ToggleShortcut }, box.Told);
+            Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.SettingsShortcut)!.IconPath);
+            Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.DesktopShortcut)!.IconPath);
         });
 
         [Fact]
-        public void New_keys_renew_only_the_Start_menu_entry() => Run(box =>
+        public void An_unchanged_icon_is_not_announced() => Run(box =>
         {
             Old(box);
+            box.Told.Clear();
+
+            box.Installer().Save(Chosen(BlueColor), OtherKeys);
+
+            Assert.Empty(box.Told);
+        });
+
+        [Fact]
+        public void Failing_to_tell_Windows_does_not_fail_the_save() => Run(box =>
+        {
+            Old(box);
+            box.TellingFails = true;
+
+            box.Installer().Save(Chosen(GreenColor), Keys);
+
+            Assert.Equal(GreenColor, box.Windows.Theme.Accent);
+            Assert.Equal(GreenColor.ToHex(), File.ReadAllText(box.Paths.ToggleIcon));
+            Assert.Equal(2, box.Log.Errors.Count); // the icon and the entry
+        });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void New_keys_renew_the_entry_before_the_first_theme_write(bool newColor) => Run(box =>
+        {
+            Old(box);
+            var color = newColor ? GreenColor : BlueColor;
             box.Shortcuts.Reset(failingWrite: 0);
-            var pauses = new List<TimeSpan>();
+            var steps = new List<string>();
+            var installer = Watched(box, steps);
 
-            Waiting(box, pause =>
-            {
-                pauses.Add(pause);
-                Assert.False(File.Exists(box.Paths.ToggleShortcut));
-            }).Save(Chosen(BlueColor), OtherKeys);
+            installer.Save(Chosen(color), OtherKeys);
 
-            Assert.Single(pauses);
-            Assert.Equal(new[] { Path.GetFileName(box.Paths.ToggleShortcut) }, box.Shortcuts.Written);
+            Assert.Equal(new[] { "wait 60 without entry", "wait 2 with entry", "theme" }, steps);
             Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
+            Assert.Equal(box.Paths.ToggleIcon, box.Shortcuts.Read(box.Paths.ToggleShortcut)!.IconPath);
+        });
+
+        [Fact]
+        public void A_first_install_creates_the_entry_and_waits_before_the_theme() => Run(box =>
+        {
+            var steps = new List<string>();
+
+            Watched(box, steps).Install(box.Source, Chosen(GreenColor), Keys);
+
+            Assert.Equal(new[] { "wait 2 with entry", "theme" }, steps);
+        });
+
+        [Fact]
+        public void The_entry_is_created_only_once_Windows_lets_go_of_the_old_keys() => Run(box =>
+        {
+            Old(box);
+            var pauses = new List<TimeSpan>();
+            var asked = new List<HotKey>();
+            box.Probe.Answer = keys =>
+            {
+                asked.Add(keys);
+                Assert.False(File.Exists(box.Paths.ToggleShortcut));
+                return asked.Count <= 4;
+            };
+            var installer = Timed(box, pauses.Add);
+
+            installer.Save(Chosen(BlueColor), OtherKeys);
+
+            Assert.Equal(Enumerable.Repeat(Keys, 5), asked);
+            // The 3 s, four short waits, then the 2 s after creating it.
+            Assert.Equal(6, pauses.Count);
+            AssertNear(3, pauses[0]);
+            Assert.All(pauses.Skip(1).Take(4), pause => Assert.Equal(TimeSpan.FromMilliseconds(250), pause));
+            Assert.Equal(TimeSpan.FromSeconds(2), pauses[5]);
+            Assert.Empty(box.Log.Errors);
+        });
+
+        [Fact]
+        public void Keys_never_let_go_stop_the_wait_at_the_limit_and_are_logged() => Run(box =>
+        {
+            Old(box);
+            var pauses = new List<TimeSpan>();
+            box.Probe.Registered = true;
+
+            Timed(box, pauses.Add).Save(Chosen(BlueColor), OtherKeys);
+
+            Assert.InRange(pauses.Sum(pause => pause.TotalSeconds), 13.5, 14.5); // at most 12 s, then 2 s
+            Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
+            Assert.Contains("still", Assert.Single(box.Log.Errors));
+        });
+
+        [Fact]
+        public void A_probe_that_fails_waits_to_the_limit_and_does_not_fail_the_save() => Run(box =>
+        {
+            Old(box);
+            var pauses = new List<TimeSpan>();
+            box.Probe.Fails = true;
+
+            Timed(box, pauses.Add).Save(Chosen(BlueColor), OtherKeys);
+
+            Assert.InRange(pauses.Sum(pause => pause.TotalSeconds), 13.5, 14.5);
+            Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
+            Assert.Single(box.Log.Errors);
+        });
+
+        [Fact]
+        public void An_entry_that_cannot_be_read_waits_without_asking_about_keys() => Run(box =>
+        {
+            Old(box);
+            File.WriteAllText(box.Paths.ToggleShortcut, "not readable");
+            var pauses = new List<TimeSpan>();
+            box.Probe.Registered = true;
+
+            Timed(box, pauses.Add).Save(Chosen(BlueColor), Keys);
+
+            Assert.Equal(2, pauses.Count);
+            AssertNear(3, pauses[0]);
+            Assert.Equal(0, box.Probe.TakenQuestions);
+        });
+
+        [Fact]
+        public void An_entry_with_the_old_icon_path_is_renewed_once() => Run(box =>
+        {
+            Old(box);
+            var entry = box.Shortcuts.Read(box.Paths.ToggleShortcut)!;
+            entry.IconPath = box.Icon(BlueColor); // as an earlier build left it
+            box.Shortcuts.Write(entry);
+            box.Shortcuts.Reset(failingWrite: 0);
+            var steps = new List<string>();
+
+            Watched(box, steps).Save(Chosen(BlueColor), Keys);
+
+            Assert.Equal(new[] { "wait 60 without entry", "wait 2 with entry" }, steps.Take(2));
+            Assert.Equal(box.Paths.ToggleIcon, box.Shortcuts.Read(box.Paths.ToggleShortcut)!.IconPath);
+
+            box.Shortcuts.Reset(failingWrite: 0);
+            steps.Clear();
+            Watched(box, steps).Save(Chosen(BlueColor), Keys);
+
+            Assert.Empty(box.Shortcuts.Written);
+            Assert.DoesNotContain(steps, step => step.StartsWith("wait", StringComparison.Ordinal));
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void A_failure_writing_the_theme_brings_back_the_entry_and_its_icon(bool newKeys) => Run(box =>
+        {
+            Old(box);
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+            var steps = new List<string>();
+            var installer = Watched(box, steps);
+            var watch = box.Windows.Registry.Writing!;
+            var fail = FailOnce(FakeWindows.Accent, "StartColorMenu");
+            box.Windows.Registry.Writing = (key, name) =>
+            {
+                watch(key, name);
+                fail(key, name);
+            };
+            box.Told.Clear();
+
+            Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), newKeys ? OtherKeys : Keys));
+
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+            Assert.Equal(box.Paths.ToggleIcon, box.Told.Last(path => path != box.Paths.ToggleShortcut));
+            Assert.Equal(box.Paths.ToggleShortcut, box.Told.Last());
+            Assert.Equal(4, box.Told.Count); // the new icon, then the old one again
+            // The theme goes back first, then the entry, with the same waits.
+            Assert.Equal(
+                newKeys
+                    ? new[]
+                    {
+                        "wait 60 without entry", "wait 2 with entry", "theme",
+                        "wait 60 without entry", "wait 2 with entry",
+                    }
+                    : new[] { "theme" },
+                steps);
         });
 
         // As when the process is ended during the wait, and the app is run again.
@@ -778,7 +947,7 @@ namespace LightDarkToggle.Tests
 
                 Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), OtherKeys));
 
-                AssertAlmostTheWholeWait(pauses.Last());
+                AssertAlmostTheWholeWait(pauses.Last()); // the settle wait is zero in the sandbox
                 Assert.Equal(Path.GetFileName(box.Paths.ToggleShortcut), box.Shortcuts.Written.Last());
                 Assert.Equal(disk, box.Disk());
                 Assert.Equal(registry, box.Windows.Registry.Dump());
@@ -798,7 +967,7 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void A_first_install_does_not_wait() => Run(box =>
+        public void A_first_install_has_no_deletion_to_wait_for() => Run(box =>
         {
             var pauses = new List<TimeSpan>();
 
@@ -817,7 +986,7 @@ namespace LightDarkToggle.Tests
             box.Shortcuts.Reset(failingWrite: 0);
             installer.Install(box.Source, Chosen(BlueColor), Keys);
             box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "StartColorMenu");
-            Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), Keys));
+            Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), OtherKeys));
             File.Delete(box.Paths.ToggleShortcut);
             pauses.Clear();
 
@@ -840,6 +1009,36 @@ namespace LightDarkToggle.Tests
 
         private static void AssertAlmostTheWholeWait(TimeSpan pause) =>
             Assert.InRange(pause, TimeSpan.FromMinutes(59), TimeSpan.FromHours(1));
+
+        // The waits as they are on a real PC. Nothing really waits.
+        private static Installer Timed(InstallSandbox box, Action<TimeSpan> pause)
+        {
+            var installer = box.Installer();
+            installer.ShortcutRenewalWait = TimeSpan.FromSeconds(3);
+            installer.ShortcutSettleWait = TimeSpan.FromSeconds(2);
+            installer.Pause = pause;
+            return installer;
+        }
+
+        // Records each wait, in whole seconds, and the first write of the theme.
+        private static Installer Watched(InstallSandbox box, List<string> steps)
+        {
+            var installer = Timed(box, pause => steps.Add(
+                $"wait {Math.Round(pause.TotalSeconds)} " +
+                (File.Exists(box.Paths.ToggleShortcut) ? "with entry" : "without entry")));
+            installer.ShortcutRenewalWait = TimeSpan.FromMinutes(1);
+            box.Windows.Registry.Writing = (key, name) =>
+            {
+                if (key != ThemeKeys.App && key != UninstallKey && !steps.Contains("theme"))
+                {
+                    steps.Add("theme");
+                }
+            };
+            return installer;
+        }
+
+        private static void AssertNear(double seconds, TimeSpan pause) =>
+            Assert.InRange(pause.TotalSeconds, seconds - 0.5, seconds);
 
         // Installed with blue, and with the announcement count at one.
         private static void Old(InstallSandbox box) =>

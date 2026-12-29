@@ -2,6 +2,7 @@
 // Copyright © 2026 SIL Global
 // SPDX-License-Identifier: MIT
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using LightDarkToggle.Core;
@@ -74,6 +75,9 @@ namespace LightDarkToggle.Tests.Fakes
 
         public bool Registered { get; set; }
 
+        /// <summary>If set, answers instead of <see cref="Registered"/>, to watch the questions.</summary>
+        public Func<HotKey, bool>? Answer { get; set; }
+
         public char? Character { get; set; }
 
         /// <summary>Every question throws.</summary>
@@ -96,7 +100,7 @@ namespace LightDarkToggle.Tests.Fakes
         {
             Check();
             TakenQuestions++;
-            return Registered;
+            return Answer?.Invoke(key) ?? Registered;
         }
 
         public char? CharacterTypedBy(HotKey key)

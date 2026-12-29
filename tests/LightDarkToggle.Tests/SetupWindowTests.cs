@@ -502,7 +502,7 @@ namespace LightDarkToggle.Tests
             window.Close();
         });
 
-        // Renewing the Start menu entry blocks the window for a few seconds.
+        // Renewing the Start menu entry, as for new keys, blocks the window for several seconds.
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -517,7 +517,8 @@ namespace LightDarkToggle.Tests
                 installer, new FakeHotKeyProbe(), box.Paths, box.Windows.Theme, box.Windows.Store,
                 InstallSandbox.Running, box.Source, box.Log);
             var window = Show(model);
-            model.PickColor(InstallSandbox.Green);
+            Assert.True(HotKey.TryCreate(true, true, false, 'J', out var keys));
+            model.SetHotKey(keys);
             box.Shortcuts.Reset(failingWrite: fails ? 1 : 0);
 
             Click(Part<Button>(window, "Primary"));
