@@ -343,14 +343,36 @@ namespace LightDarkToggle.UI
         // Renewing the Start menu entry holds this thread for a few seconds.
         private void RunPrimary()
         {
+            var said = shownMessage;
+            var done = false;
             Mouse.OverrideCursor = Cursors.Wait;
             try
             {
-                model.Primary();
+                done = model.Primary();
             }
             finally
             {
                 Mouse.OverrideCursor = null;
+            }
+
+            if (!done && model.KeysAreTaken())
+            {
+                ShowKeys(said);
+            }
+        }
+
+        // The message about the keys may be on screen already, so the button would seem to do nothing.
+        private void ShowKeys(string? said)
+        {
+            model.IsExpanded = true;
+            UpdateLayout();
+            Keys.Focus();
+            Keys.BringIntoView();
+
+            // A message that changed is announced anyway.
+            if (shownMessage == said)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => Announce(MessageText)));
             }
         }
 

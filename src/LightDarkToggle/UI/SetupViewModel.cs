@@ -175,6 +175,9 @@ namespace LightDarkToggle.UI
             }
         }
 
+        /// <summary>Whether the keys are taken, which stops Install, Save and Update.</summary>
+        public bool KeysAreTaken() => keyProblem != null;
+
         /// <summary>Something to know about the keys that does not stop anything; null if nothing.</summary>
         public string? KeyNote => keyNote;
 

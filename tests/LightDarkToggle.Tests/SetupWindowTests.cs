@@ -527,6 +527,67 @@ namespace LightDarkToggle.Tests
             window.Close();
         });
 
+        // The message is on screen from the start, so without this the button seems to do nothing.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void A_button_stopped_by_the_keys_goes_to_the_key_box(bool expanded) => Run(English, box =>
+        {
+            var model = Model(box, new FakeHotKeyProbe { UsedBy = "Mi Programa" });
+            var window = Show(model, workAreaHeight: 500);
+            model.IsExpanded = expanded;
+            Pump();
+            var message = Part<TextBlock>(window, "MessageText");
+            var announced = 0;
+            window.Announce = element => announced += element == message ? 1 : 0;
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+
+            // Twice, as someone does who thinks the button is broken.
+            foreach (var press in new[] { 1, 2 })
+            {
+                var button = Part<Button>(window, "Primary");
+                button.Focus();
+                Click(button);
+
+                var keys = Part<HotKeyBox>(window, "Keys");
+                Assert.True(model.IsExpanded);
+                Assert.True(keys.IsKeyboardFocused, "the key box does not have the focus");
+                Assert.True((keys.Template.FindName("Waiting", keys) as FrameworkElement)?.IsVisible == true);
+                Assert.Equal(Text.Get("hint_keys_waiting"), Part<TextBlock>(window, "KeyPrompt").Text);
+                AssertInView(Part<ScrollViewer>(window, "Scroller"), keys);
+                Assert.Equal(press, announced);
+            }
+
+            Assert.False(model.IsInstalled);
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+            window.Close();
+        });
+
+        [Fact]
+        public void A_button_stopped_for_another_reason_keeps_the_focus() => Run(English, box =>
+        {
+            box.IconFails = true;
+            var model = Model(box);
+            var window = Show(model);
+            var button = Part<Button>(window, "Primary");
+            button.Focus();
+
+            Click(button);
+
+            Assert.Equal(Text.Get("error_setup_failed"), model.Message);
+            Assert.True(button.IsKeyboardFocused);
+            Assert.False(model.IsExpanded);
+            window.Close();
+        });
+
+        private static void AssertInView(ScrollViewer scroller, FrameworkElement element)
+        {
+            var top = element.TranslatePoint(new Point(), scroller).Y;
+            Assert.InRange(top, 0, scroller.ViewportHeight - element.ActualHeight);
+        }
+
         [Theory]
         [InlineData(100, 400, 0, 700, 100)]   // fits where it is
         [InlineData(500, 400, 0, 700, 300)]   // past the bottom
