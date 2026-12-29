@@ -17,8 +17,7 @@ namespace LightDarkToggle.Platform
 
         public FileLog(string path) => this.path = path;
 
-        public static FileLog ForCurrentUser() => new FileLog(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LightDarkToggle", "log.txt"));
+        public static FileLog ForCurrentUser() => new FileLog(InstallPaths.ForCurrentUser().LogPath);
 
         public void Error(string message, Exception? e = null)
         {

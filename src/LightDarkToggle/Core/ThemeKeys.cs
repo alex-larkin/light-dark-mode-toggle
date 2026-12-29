@@ -54,10 +54,14 @@ namespace LightDarkToggle.Core
 
         public static readonly IReadOnlyList<ThemeValue> Prevalence = new[] { TaskbarPrevalence, TitleBarPrevalence };
 
-        /// <summary>The color itself, including whether Windows chooses it.</summary>
+        /// <summary>
+        /// The color itself, including whether Windows chooses it. AccentColor is last, so that it is
+        /// restored last: while it still holds the app's color, a restore that failed partway can be run
+        /// again.
+        /// </summary>
         public static readonly IReadOnlyList<ThemeValue> Colors = new[]
         {
-            AccentColor, AccentColorInactive, AccentPalette, AccentColorMenu, StartColorMenu, AutoColorization,
+            AccentColorInactive, AccentPalette, AccentColorMenu, StartColorMenu, AutoColorization, AccentColor,
         };
 
         public static readonly IReadOnlyList<ThemeValue> All = Mode.Concat(Prevalence).Concat(Colors).ToArray();

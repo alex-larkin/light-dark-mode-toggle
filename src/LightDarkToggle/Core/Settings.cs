@@ -22,5 +22,11 @@ namespace LightDarkToggle.Core
         public bool LightModeUseAccent { get; }
 
         public bool UseAccentIn(bool dark) => dark ? DarkModeUseAccent : LightModeUseAccent;
+
+        /// <summary>
+        /// What is offered before anything is saved: the Windows color, shown in dark mode if it shows now.
+        /// </summary>
+        public static Settings FirstRun(WindowsTheme theme) =>
+            new Settings(null, darkModeUseAccent: theme.AccentShown, lightModeUseAccent: false);
     }
 }

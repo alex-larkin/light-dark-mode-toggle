@@ -1,0 +1,424 @@
+// Written by Claude (Claude Sonnet 5.6) on 29 Dec, 2026, for Alex Larkin.
+// Copyright © 2026 SIL Global
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using Microsoft.Win32;
+
+namespace LightDarkToggle.Core
+{
+    public enum InstallState
+    {
+        NotInstalled,
+        SameVersion,
+        RunningIsNewer,
+        RunningIsOlder,
+    }
+
+    /// <summary>Something the user can put right; <see cref="StringId"/> says what.</summary>
+    public sealed class InstallException : Exception
+    {
+        public InstallException(string stringId)
+            : base(stringId) => StringId = stringId;
+
+        public string StringId { get; }
+    }
+
+    /// <summary>
+    /// Installs the app for one user, saves its settings, updates it and uninstalls it. It deletes only
+    /// files the app creates, by exact name, and removes only the app's own folders, once empty. A failed
+    /// install, save or update puts back what was there before.
+    /// </summary>
+    public sealed class Installer
+    {
+        private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkToggle";
+        private const string DisplayVersion = "DisplayVersion";
+        private const string ToggleArgument = "--toggle";
+        private const string SettingsArgument = "--settings";
+
+        private static readonly Rgb DefaultIconColor = new Rgb(0x00, 0x78, 0xD7);
+
+        // The names this app gives its icons; anything else in the folder is someone else's.
+        private static readonly Regex IconName = new Regex(@"^icon-[0-9A-F]{6}\.ico$", RegexOptions.IgnoreCase);
+
+        private static readonly string[] Guides = { "guide-eng.pdf", "guide-spa.pdf" };
+
+        private static readonly TimeSpan RetryPause = TimeSpan.FromMilliseconds(250);
+
+        private readonly InstallPaths paths;
+        private readonly IRegistry registry;
+        private readonly IShortcuts shortcuts;
+        private readonly WindowsTheme theme;
+        private readonly OriginalThemeStore store;
+        private readonly AccentApplier applier;
+        private readonly Action<string, Rgb> writeIcon;
+        private readonly Version version;
+        private readonly ILog log;
+
+        /// <param name="writeIcon">Saves the app's icon, in a color, to a path.</param>
+        /// <param name="version">The version of the running app.</param>
+        public Installer(
+            InstallPaths paths, IRegistry registry, IShortcuts shortcuts, WindowsTheme theme,
+            Action<string, Rgb> writeIcon, Version version, ILog log)
+        {
+            this.paths = paths;
+            this.registry = registry;
+            this.shortcuts = shortcuts;
+            this.theme = theme;
+            store = new OriginalThemeStore(registry);
+            applier = new AccentApplier(theme, store);
+            this.writeIcon = writeIcon;
+            this.version = ThreeParts(version);
+            this.log = log;
+        }
+
+        /// <summary>How long to wait for a closing program or antivirus to let go of the exe.</summary>
+        public TimeSpan LockedFileWait { get; set; } = TimeSpan.FromSeconds(5);
+
+        /// <summary>The keys on the Start menu entry; null if there are none to read.</summary>
+        public HotKey? InstalledHotKey => shortcuts.Read(paths.ToggleShortcut)?.HotKey;
+
+        public InstallState State(Version running)
+        {
+            if (!File.Exists(paths.ExePath))
+            {
+                return InstallState.NotInstalled;
+            }
+
+            // Without a version to compare, offer an update, which repairs the entry.
+            if (!Version.TryParse(InstalledVersionText(), out var installed))
+            {
+                return InstallState.RunningIsNewer;
+            }
+
+            var comparison = ThreeParts(running).CompareTo(ThreeParts(installed));
+            return comparison == 0 ? InstallState.SameVersion
+                : comparison > 0 ? InstallState.RunningIsNewer
+                : InstallState.RunningIsOlder;
+        }
+
+        public void Install(string sourceExe, Settings settings, HotKey hotKey) =>
+            Put(sourceExe, settings, hotKey, createDesktopIcon: true, restoreAccent: settings.AccentColor == null);
+
+        public void Save(Settings settings, HotKey hotKey)
+        {
+            RequireInstalled();
+            Put(null, settings, hotKey, createDesktopIcon: false, restoreAccent: settings.AccentColor == null);
+        }
+
+        public void Update(string sourceExe, Settings settings, HotKey hotKey)
+        {
+            RequireInstalled();
+
+            // An update keeps the settings, so the original accent comes back only if "windows" is new.
+            var newlyWindows = settings.AccentColor == null
+                && SettingsFile.Read(paths.SettingsPath).Settings?.AccentColor != null;
+            Put(sourceExe, settings, hotKey, createDesktopIcon: false, restoreAccent: newlyWindows);
+        }
+
+        /// <summary>
+        /// Removes the app and brings back the original accent, staying in the current mode. Throws, having
+        /// removed nothing, if the exe is in use. After that it carries on past whatever fails.
+        /// </summary>
+        public void Uninstall()
+        {
+            if (!WaitUntilFree(paths.ExePath))
+            {
+                throw new InstallException("error_app_is_open");
+            }
+
+            // First, so that whatever fails from here on is in a new log that stays.
+            Delete(paths.LogPath);
+            RestoreTheme();
+
+            Delete(paths.ToggleShortcut);
+            Delete(paths.SettingsShortcut);
+            BestEffort("remove the desktop icon", () =>
+            {
+                if (IsOurs(paths.DesktopShortcut))
+                {
+                    File.Delete(paths.DesktopShortcut);
+                }
+            });
+
+            Delete(paths.SettingsPath);
+            Delete(paths.SettingsPath + ".tmp");
+            DeleteIcons(keep: null);
+            foreach (var guide in Guides)
+            {
+                Delete(Path.Combine(paths.DataFolder, guide));
+            }
+
+            BestEffort("remove " + paths.ExePath, DeleteExe);
+            Delete(paths.ExePath + ".tmp");
+
+            RemoveIfEmpty(paths.ProgramFolder);
+            RemoveIfEmpty(paths.DataFolder);
+            RemoveIfEmpty(paths.SettingsFolder);
+
+            // Last, and only once the exe is gone, so that an unfinished uninstall can be run again.
+            if (!File.Exists(paths.ExePath))
+            {
+                BestEffort("remove the installed apps entry", () => registry.DeleteKey(UninstallKey));
+            }
+        }
+
+        private static Version ThreeParts(Version v) => new Version(v.Major, v.Minor, Math.Max(v.Build, 0));
+
+        private static bool SamePath(string first, string second) => string.Equals(
+            Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
+
+        private void RequireInstalled()
+        {
+            if (!File.Exists(paths.ExePath))
+            {
+                throw new InvalidOperationException("The app is not installed.");
+            }
+        }
+
+        // What Install, Save and Update share. sourceExe is null for a save.
+        private void Put(
+            string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent)
+        {
+            var color = settings.AccentColor
+                ?? (restoreAccent ? applier.AccentAfterRestore() : theme.Accent)
+                ?? DefaultIconColor;
+            var icon = Path.Combine(paths.DataFolder, $"icon-{color.ToHex().Substring(1)}.ico");
+            var rollback = new Rollback(log);
+            try
+            {
+                // The likeliest step to fail goes first, and the theme last, to leave little to undo.
+                if (sourceExe != null)
+                {
+                    CopyExe(sourceExe, rollback);
+                }
+
+                rollback.CreateFolder(paths.SettingsFolder);
+                rollback.KeepFile(paths.SettingsPath);
+                rollback.KeepFile(paths.SettingsPath + ".tmp");
+                SettingsFile.Write(paths.SettingsPath, settings);
+
+                rollback.CreateFolder(paths.DataFolder);
+                rollback.KeepFile(icon);
+                writeIcon(icon, color);
+
+                WriteShortcut(rollback, paths.ToggleShortcut, ToggleArgument, icon, hotKey);
+                WriteShortcut(rollback, paths.SettingsShortcut, SettingsArgument, icon, null);
+                if (createDesktopIcon || IsOurs(paths.DesktopShortcut))
+                {
+                    WriteShortcut(rollback, paths.DesktopShortcut, ToggleArgument, icon, null);
+                }
+
+                if (sourceExe != null)
+                {
+                    WriteUninstallEntry(rollback);
+                }
+
+                rollback.KeepTheme(theme, store);
+                if (restoreAccent)
+                {
+                    applier.RestoreOriginalAccent();
+                }
+
+                applier.Apply(settings, theme.IsDark);
+                theme.Announce();
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not finish, so the changes are being undone.", e);
+                rollback.Undo();
+                throw;
+            }
+
+            // Only now that nothing can bring an old shortcut back.
+            DeleteIcons(keep: icon);
+        }
+
+        private void CopyExe(string sourceExe, Rollback rollback)
+        {
+            if (SamePath(sourceExe, paths.ExePath))
+            {
+                return;
+            }
+
+            if (!WaitUntilFree(paths.ExePath))
+            {
+                throw new InstallException("error_app_is_open");
+            }
+
+            rollback.CreateFolder(paths.ProgramFolder);
+            rollback.KeepFile(paths.ExePath);
+            using var source = File.OpenRead(sourceExe);
+            FileSwap.Replace(paths.ExePath, source.CopyTo);
+        }
+
+        private void WriteShortcut(Rollback rollback, string path, string argument, string icon, HotKey? hotKey)
+        {
+            // The Desktop and Start menu belong to Windows, so they are not undone.
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            rollback.KeepFile(path);
+            shortcuts.Write(new Shortcut
+            {
+                Path = path,
+                Target = paths.ExePath,
+                Arguments = argument,
+                IconPath = icon,
+                HotKey = hotKey,
+            });
+        }
+
+        // False for a missing file, and for a shortcut someone made to something else under our name.
+        private bool IsOurs(string shortcut)
+        {
+            if (!File.Exists(shortcut))
+            {
+                return false;
+            }
+
+            var read = shortcuts.Read(shortcut);
+            return read == null || string.Equals(read.Target, paths.ExePath, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void WriteUninstallEntry(Rollback rollback)
+        {
+            RegistryEntry Text(string value) => new RegistryEntry(value, RegistryValueKind.String);
+
+            var command = $"\"{paths.ExePath}\" --uninstall";
+            var values = new[]
+            {
+                (Name: "DisplayName", Entry: Text("Light Dark Toggle")),
+                (Name: DisplayVersion, Entry: Text(version.ToString())),
+                (Name: "DisplayIcon", Entry: Text(paths.ExePath)),
+                (Name: "Publisher", Entry: Text("SIL Global")),
+                (Name: "InstallLocation", Entry: Text(paths.ProgramFolder)),
+                (Name: "UninstallString", Entry: Text(command)),
+                (Name: "QuietUninstallString", Entry: Text(command + " --quiet")),
+                (Name: "NoModify", Entry: RegistryEntry.DWord(1)),
+                (Name: "NoRepair", Entry: RegistryEntry.DWord(1)),
+            };
+
+            rollback.KeepValues(registry, UninstallKey, values.Select(value => value.Name));
+            foreach (var value in values)
+            {
+                registry.Set(UninstallKey, value.Name, value.Entry);
+            }
+        }
+
+        private string? InstalledVersionText()
+        {
+            try
+            {
+                return registry.Get(UninstallKey, DisplayVersion)?.Value as string;
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not read the installed version.", e);
+                return null;
+            }
+        }
+
+        private void RestoreTheme()
+        {
+            // A failed restore keeps the backup, so that it can still be finished later.
+            var restored = BestEffort("restore the accent color", applier.RestoreOriginalAccent);
+            BestEffort("announce the theme", theme.Announce);
+            if (restored)
+            {
+                BestEffort("remove the app's registry key", store.Clear);
+            }
+        }
+
+        // True if there is no file there, or nothing has it open.
+        private bool WaitUntilFree(string path) => Retry(() =>
+        {
+            if (File.Exists(path))
+            {
+                using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                }
+            }
+        }) == null;
+
+        private void DeleteExe()
+        {
+            if (Retry(() => File.Delete(paths.ExePath)) is Exception e && File.Exists(paths.ExePath))
+            {
+                throw e;
+            }
+        }
+
+        // Runs the action until it gets past a file in use, or time is up. Null, or the last failure.
+        private Exception? Retry(Action action)
+        {
+            var until = DateTime.UtcNow + LockedFileWait;
+            while (true)
+            {
+                try
+                {
+                    action();
+                    return null;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    if (DateTime.UtcNow >= until)
+                    {
+                        return e;
+                    }
+
+                    Thread.Sleep(RetryPause);
+                }
+            }
+        }
+
+        private void DeleteIcons(string? keep) => BestEffort("remove old icons", () =>
+        {
+            if (!Directory.Exists(paths.DataFolder))
+            {
+                return;
+            }
+
+            foreach (var file in Directory.GetFiles(paths.DataFolder, "icon-*.ico"))
+            {
+                if (IconName.IsMatch(Path.GetFileName(file)) && (keep == null || !SamePath(file, keep)))
+                {
+                    Delete(file);
+                }
+            }
+        });
+
+        private void Delete(string path) => BestEffort("remove " + path, () =>
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        });
+
+        private void RemoveIfEmpty(string folder) => BestEffort("remove " + folder, () =>
+        {
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder);
+            }
+        });
+
+        // False if the action failed, which is logged.
+        private bool BestEffort(string what, Action action)
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception e)
+            {
+                log.Error($"Could not {what}.", e);
+                return false;
+            }
+        }
+    }
+}

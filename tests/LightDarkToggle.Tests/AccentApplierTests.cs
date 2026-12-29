@@ -155,6 +155,60 @@ namespace LightDarkToggle.Tests
             Assert.Equal(before, windows.Registry.Dump());
         }
 
+        [Theory]
+        [InlineData("AccentColorInactive")]
+        [InlineData("AccentPalette")]
+        [InlineData("AccentColorMenu")]
+        [InlineData("StartColorMenu")]
+        [InlineData("AutoColorization")]
+        [InlineData("AccentColor")]
+        public void A_restore_that_fails_partway_can_be_run_again(string failing)
+        {
+            var before = windows.Registry.Dump();
+            windows.Applier.Apply(Chosen(BlueColor), dark: true);
+            windows.Registry.Writing = (key, name) =>
+            {
+                if (name == failing)
+                {
+                    throw new System.IO.IOException("Fake failure");
+                }
+            };
+            Assert.Throws<System.IO.IOException>(() => windows.Applier.RestoreOriginalAccent());
+            windows.Registry.Writing = null;
+
+            windows.Applier.RestoreOriginalAccent();
+            windows.Store.Clear();
+
+            Assert.Equal(before, windows.Registry.Dump());
+        }
+
+        [Fact]
+        public void AccentAfterRestore_tells_the_color_a_restore_would_leave()
+        {
+            Assert.Equal(RedColor, windows.Applier.AccentAfterRestore());
+            windows.Applier.Apply(Chosen(BlueColor), dark: true);
+            Assert.Equal(RedColor, windows.Applier.AccentAfterRestore());
+
+            windows.DWord(Dwm, "AccentColor", unchecked((int)0xFF00FF00));
+            Assert.Equal(new Rgb(0, 0xFF, 0), windows.Applier.AccentAfterRestore());
+        }
+
+        [Theory]
+        [InlineData(1, 0, true)]
+        [InlineData(0, 1, true)]
+        [InlineData(0, 0, false)]
+        public void First_run_settings_follow_what_windows_shows_now(int taskbar, int titleBars, bool dark)
+        {
+            windows.DWord(Personalize, "ColorPrevalence", taskbar);
+            windows.DWord(Dwm, "ColorPrevalence", titleBars);
+
+            var settings = Settings.FirstRun(windows.Theme);
+
+            Assert.Null(settings.AccentColor);
+            Assert.Equal(dark, settings.DarkModeUseAccent);
+            Assert.False(settings.LightModeUseAccent);
+        }
+
         [Fact]
         public void RestoreOriginalAccent_without_a_backup_changes_nothing()
         {

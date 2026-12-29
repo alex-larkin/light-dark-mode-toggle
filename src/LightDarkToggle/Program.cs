@@ -1,10 +1,12 @@
-// Written by Claude (Claude Sonnet 5.6) on 28 Dec, 2026, for Alex Larkin.
+// Written by Claude (Claude Sonnet 5.6) on 29 Dec, 2026, for Alex Larkin.
 // Copyright © 2026 SIL Global
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using LightDarkToggle.Core;
@@ -18,12 +20,41 @@ namespace LightDarkToggle
     internal static class Program
     {
         private const string ToggleMutex = @"Local\LightDarkToggle.Toggle";
-        private const uint ErrorIcon = 0x10; // MB_ICONERROR, with only an OK button
+
+        // MessageBox styles. Every box also asks to come to the front.
+        private const uint OkOnly = 0x0; // MB_OK
+        private const uint YesOrNo = 0x4; // MB_YESNO
+        private const uint ErrorIcon = 0x10; // MB_ICONERROR
+        private const uint QuestionIcon = 0x20; // MB_ICONQUESTION
+        private const uint InformationIcon = 0x40; // MB_ICONINFORMATION
+        private const uint SecondButtonIsDefault = 0x100; // MB_DEFBUTTON2
+        private const uint SetForeground = 0x10000; // MB_SETFOREGROUND
+        private const int Yes = 6; // IDYES
+
+        private const int Failed = 1;
+        private const int BadArguments = 2;
+
+        private static readonly TimeSpan FirstProcessWait = TimeSpan.FromSeconds(30);
 
         [STAThread]
         private static int Main(string[] args)
         {
-            return args.Length == 1 && args[0] == "--toggle" ? Toggle() : 0;
+            var command = CommandLine.Parse(args);
+            switch (command.Kind)
+            {
+                case CommandKind.Window:
+                    return 0;
+                case CommandKind.Toggle:
+                    return Toggle();
+                case CommandKind.Install:
+                    return Install();
+                case CommandKind.Uninstall:
+                    return StartUninstall(command.Quiet);
+                case CommandKind.FinishUninstall:
+                    return FinishUninstall(command.ProcessId, command.Quiet);
+                default:
+                    return BadArguments;
+            }
         }
 
         private static int Toggle()
@@ -31,50 +62,182 @@ namespace LightDarkToggle
             var log = FileLog.ForCurrentUser();
             try
             {
-                return ToggleInTurn(log) ? 0 : 1;
+                var registry = new WindowsRegistry();
+                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var applier = new AccentApplier(theme, new OriginalThemeStore(registry));
+                var settingsPath = InstallPaths.ForCurrentUser().SettingsPath;
+                return InTurn(log, () => ToggleCommand.Run(theme, applier, settingsPath, log)) ? 0 : Failed;
             }
             catch (Exception e)
             {
                 log.Error("Could not switch the mode.", e);
-                var title = typeof(Program).Assembly.GetCustomAttribute<AssemblyProductAttribute>().Product;
-                MessageBox(IntPtr.Zero, Text.Get("error_toggle_failed"), title, ErrorIcon);
-                return 1;
+                Show(Text.Get("error_toggle_failed"), ErrorIcon);
+                return Failed;
             }
         }
 
-        // False if an earlier toggle was still running after the wait.
-        private static bool ToggleInTurn(ILog log)
+        // Always quiet, so failures only go to the log.
+        private static int Install()
+        {
+            var log = FileLog.ForCurrentUser();
+            try
+            {
+                var paths = InstallPaths.ForCurrentUser();
+                var registry = new WindowsRegistry();
+                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var installer = NewInstaller(paths, registry, theme, log);
+                var installed = false;
+                var ran = InTurn(log, () => installed = QuietInstall.Run(
+                    installer, HotKeyProbe.ForCurrentUser(), paths, theme, RunningVersion, RunningExe, log));
+                return ran && installed ? 0 : Failed;
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not install.", e);
+                return Failed;
+            }
+        }
+
+        // A running exe cannot delete itself, so a copy in the temporary folder does the work.
+        private static int StartUninstall(bool quiet)
+        {
+            var log = FileLog.ForCurrentUser();
+            try
+            {
+                if (!quiet
+                    && Show(Text.Get("confirm_uninstall"), YesOrNo | QuestionIcon | SecondButtonIsDefault) != Yes)
+                {
+                    return Failed;
+                }
+
+                var temporary = Path.GetTempPath();
+                var copy = Path.Combine(temporary, $"LightDarkToggle-uninstall-{Guid.NewGuid():N}.exe");
+                File.Copy(RunningExe, copy);
+
+                var arguments = $"--finish-uninstall {Process.GetCurrentProcess().Id}";
+                using var started = Process.Start(new ProcessStartInfo(copy, quiet ? arguments + " --quiet" : arguments)
+                {
+                    UseShellExecute = false,
+                    // Its working directory must not be the folder it is about to remove.
+                    WorkingDirectory = temporary,
+                });
+                return 0;
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not start uninstalling.", e);
+                if (!quiet)
+                {
+                    Show(Text.Get("error_uninstall_failed"), ErrorIcon);
+                }
+
+                return Failed;
+            }
+        }
+
+        private static int FinishUninstall(int firstProcess, bool quiet)
+        {
+            var log = FileLog.ForCurrentUser();
+            string problem;
+            try
+            {
+                WaitForExit(firstProcess, log);
+                var registry = new WindowsRegistry();
+                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var installer = NewInstaller(InstallPaths.ForCurrentUser(), registry, theme, log);
+                if (InTurn(log, installer.Uninstall))
+                {
+                    if (!quiet)
+                    {
+                        Show(Text.Get("message_uninstalled"), OkOnly | InformationIcon);
+                    }
+
+                    return 0;
+                }
+
+                problem = "error_uninstall_failed";
+            }
+            catch (InstallException e)
+            {
+                log.Error("Could not uninstall.", e);
+                problem = e.StringId;
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not uninstall.", e);
+                problem = "error_uninstall_failed";
+            }
+
+            if (!quiet)
+            {
+                Show(Text.Get(problem), ErrorIcon);
+            }
+
+            return Failed;
+        }
+
+        private static void WaitForExit(int processId, ILog log)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(processId);
+                process.WaitForExit((int)FirstProcessWait.TotalMilliseconds);
+            }
+            catch (ArgumentException)
+            {
+                // It has already exited.
+            }
+            catch (Exception e)
+            {
+                // Uninstalling checks for itself whether the exe is free.
+                log.Error("Could not wait for the first process.", e);
+            }
+        }
+
+        // Runs the action while no toggle, install or uninstall is running. False, without running it, if
+        // one still was after the wait.
+        private static bool InTurn(ILog log, Action action)
         {
             using var mutex = new Mutex(false, ToggleMutex);
             try
             {
                 if (!mutex.WaitOne(TimeSpan.FromSeconds(10)))
                 {
-                    log.Error("Another toggle was still running, so this one did nothing.");
+                    log.Error("Light Dark Toggle was still busy, so this did nothing.");
                     return false;
                 }
             }
             catch (AbandonedMutexException)
             {
-                // The earlier toggle died; the mutex is now ours.
+                // The earlier process died; the mutex is now ours.
             }
 
             try
             {
-                var registry = new WindowsRegistry();
-                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
-                var applier = new AccentApplier(theme, new OriginalThemeStore(registry));
-                var settingsPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "LightDarkToggle",
-                    "settings.yaml");
-                ToggleCommand.Run(theme, applier, settingsPath, log);
+                action();
                 return true;
             }
             finally
             {
                 mutex.ReleaseMutex();
             }
+        }
+
+        private static Installer NewInstaller(InstallPaths paths, IRegistry registry, WindowsTheme theme, ILog log) =>
+            new Installer(paths, registry, new ShellShortcuts(), theme, WriteIcon, RunningVersion, log);
+
+        // Drawing the icon loads WPF, which a toggle must not.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteIcon(string path, Rgb color) => IconWriter.Write(path, color);
+
+        private static Version RunningVersion => typeof(Program).Assembly.GetName().Version;
+
+        private static string RunningExe => typeof(Program).Assembly.Location;
+
+        private static int Show(string text, uint style)
+        {
+            var title = typeof(Program).Assembly.GetCustomAttribute<AssemblyProductAttribute>().Product;
+            return MessageBox(IntPtr.Zero, text, title, style | SetForeground);
         }
 
         [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]

@@ -1,0 +1,505 @@
+// Written by Claude (Claude Sonnet 5.6) on 29 Dec, 2026, for Alex Larkin.
+// Copyright © 2026 SIL Global
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.IO;
+using System.Linq;
+using LightDarkToggle.Core;
+using Xunit;
+using LightDarkToggle.Tests.Fakes;
+using static LightDarkToggle.Tests.InstallSandbox;
+
+namespace LightDarkToggle.Tests
+{
+    public class InstallerTests
+    {
+        private static readonly HotKey Keys = HotKey.Default;
+        private static readonly Rgb RedColor = InstallSandbox.Red;
+        private static readonly Rgb BlueColor = InstallSandbox.Blue;
+        private static readonly Rgb GreenColor = InstallSandbox.Green;
+
+        [Fact]
+        public void Install_creates_everything() => Run(box =>
+        {
+            box.Installer().Install(box.Source, Chosen(BlueColor), Keys);
+
+            Assert.Equal("new exe", File.ReadAllText(box.Paths.ExePath));
+            Assert.Equal(BlueColor, SettingsFile.Read(box.Paths.SettingsPath).Settings!.AccentColor);
+            Assert.True(File.Exists(box.Icon(BlueColor)));
+            var toggle = box.Shortcuts.Read(box.Paths.ToggleShortcut)!;
+            var settings = box.Shortcuts.Read(box.Paths.SettingsShortcut)!;
+            var desktop = box.Shortcuts.Read(box.Paths.DesktopShortcut)!;
+            Assert.All(new[] { toggle, settings, desktop }, s =>
+            {
+                Assert.Equal(box.Paths.ExePath, s.Target);
+                Assert.Equal(box.Icon(BlueColor), s.IconPath);
+            });
+            Assert.Equal("--toggle", toggle.Arguments);
+            Assert.Equal("--settings", settings.Arguments);
+            Assert.Equal("--toggle", desktop.Arguments);
+            Assert.Equal(Keys, toggle.HotKey);
+            Assert.Null(settings.HotKey);
+            Assert.Null(desktop.HotKey);
+            Assert.Equal(Keys, box.Installer().InstalledHotKey);
+            Assert.Equal(1, box.Windows.Broadcaster.Count);
+        });
+
+        [Fact]
+        public void Install_applies_color_without_switching_mode() => Run(box =>
+        {
+            box.Installer().Install(box.Source, Chosen(BlueColor), Keys);
+
+            Assert.Equal(FakeWindows.Blue, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+            Assert.Equal(1, box.Windows.Registry.Value(FakeWindows.Personalize, "AppsUseLightTheme"));
+            Assert.Equal(1, box.Windows.Registry.Value(FakeWindows.Personalize, "SystemUsesLightTheme"));
+        });
+
+        [Fact]
+        public void Icon_takes_the_windows_accent_or_the_default() => Run(box =>
+        {
+            box.Installer().Install(box.Source, Chosen(null), Keys);
+            Assert.True(File.Exists(box.Icon(RedColor)));
+
+            box.Windows.Registry.DeleteValue(FakeWindows.Dwm, "AccentColor");
+            box.Installer().Save(Chosen(null), Keys);
+            Assert.True(File.Exists(box.Icon(BlueColor)));
+        });
+
+        [Fact]
+        public void Uninstall_entry_is_complete_and_quoted() => Run(box =>
+        {
+            box.Installer().Install(box.Source, Chosen(null), Keys);
+
+            object? Value(string name) => box.Windows.Registry.Value(UninstallKey, name);
+            var exe = box.Paths.ExePath;
+            Assert.Equal("Light Dark Toggle", Value("DisplayName"));
+            Assert.Equal("2.0.0", Value("DisplayVersion"));
+            Assert.Equal(exe, Value("DisplayIcon"));
+            Assert.Equal("SIL Global", Value("Publisher"));
+            Assert.Equal(box.Paths.ProgramFolder, Value("InstallLocation"));
+            Assert.Equal($"\"{exe}\" --uninstall", Value("UninstallString"));
+            Assert.Equal($"\"{exe}\" --uninstall --quiet", Value("QuietUninstallString"));
+            Assert.Equal(1, Value("NoModify"));
+            Assert.Equal(1, Value("NoRepair"));
+        });
+
+        [Fact]
+        public void Failed_install_leaves_nothing_behind() => Run(box =>
+        {
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+            box.Shortcuts.Reset(failingWrite: 2);
+
+            var error = Assert.Throws<IOException>(() => box.Installer().Install(box.Source, Chosen(BlueColor), Keys));
+
+            Assert.StartsWith("Fake failure writing", error.Message);
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Failed_install_puts_back_files_of_the_same_name() => Run(box =>
+        {
+            File.WriteAllText(box.Paths.DesktopShortcut, "the user's own shortcut");
+            Directory.CreateDirectory(box.Paths.SettingsFolder);
+            File.WriteAllText(box.Paths.SettingsPath, "# the user's own settings");
+            Directory.CreateDirectory(box.Paths.DataFolder);
+            File.WriteAllText(box.Icon(BlueColor), "an older icon");
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+            box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "AccentPalette");
+
+            Assert.Throws<IOException>(() => box.Installer().Install(box.Source, Chosen(BlueColor), Keys));
+
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Failed_install_keeps_the_backup_from_Try_it() => Run(box =>
+        {
+            box.Windows.Applier.Apply(Chosen(GreenColor), dark: false);
+            var registry = box.Windows.Registry.Dump();
+            box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "AccentPalette");
+
+            Assert.Throws<IOException>(() => box.Installer().Install(box.Source, Chosen(BlueColor), Keys));
+
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+            Assert.NotNull(box.Windows.Store.Load());
+        });
+
+        [Fact]
+        public void An_error_during_rollback_does_not_hide_the_first_one() => Run(box =>
+        {
+            var failures = 0;
+            box.Windows.Registry.Writing = (key, name) =>
+            {
+                if (key == FakeWindows.Accent && name == "AccentPalette")
+                {
+                    throw new IOException("Failure " + ++failures);
+                }
+            };
+
+            var error = Assert.Throws<IOException>(() => box.Installer().Install(box.Source, Chosen(GreenColor), Keys));
+
+            Assert.Equal("Failure 1", error.Message);
+            Assert.Contains(box.Log.Errors, e => e.Contains("Failure 2"));
+            Assert.False(File.Exists(box.Paths.ExePath));
+            // The theme could not be fully put back, so the backup is kept.
+            Assert.NotNull(box.Windows.Store.Load());
+        });
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void Failed_update_leaves_the_installed_app_as_it_was(int failingWrite) => Run(box =>
+        {
+            Old(box);
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+            box.Shortcuts.Reset(failingWrite);
+
+            Assert.Throws<IOException>(() => box.Installer().Update(box.Source, Chosen(GreenColor), Keys));
+
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Failed_save_leaves_the_installed_app_as_it_was() => Run(box =>
+        {
+            Old(box);
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+            box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "StartColorMenu");
+
+            Assert.Throws<IOException>(() => box.Installer().Save(Chosen(GreenColor), Keys));
+
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+
+            box.IconFails = true;
+            Assert.Throws<IOException>(() => box.Installer().Save(Chosen(null), Keys));
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Install_from_the_installed_exe_does_not_copy_it() => Run(box =>
+        {
+            Old(box);
+
+            // Held open the way a running exe is.
+            using (new FileStream(box.Paths.ExePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                box.Installer().Install(box.Paths.ExePath.ToUpperInvariant(), Chosen(BlueColor), Keys);
+            }
+
+            Assert.Equal("new exe", File.ReadAllText(box.Paths.ExePath));
+        });
+
+        [Fact]
+        public void Save_needs_an_installed_app() => Run(box =>
+        {
+            var disk = box.Disk();
+
+            Assert.Throws<InvalidOperationException>(() => box.Installer().Save(Chosen(BlueColor), Keys));
+
+            Assert.Equal(disk, box.Disk());
+        });
+
+        [Fact]
+        public void Save_with_new_color_replaces_icon_file() => Run(box =>
+        {
+            Old(box);
+            var stranger = Path.Combine(box.Paths.DataFolder, "icon-mine.ico");
+            File.WriteAllText(stranger, "not ours");
+
+            box.Installer().Save(Chosen(GreenColor), Keys);
+
+            Assert.False(File.Exists(box.Icon(BlueColor)));
+            Assert.True(File.Exists(stranger));
+            Assert.All(
+                new[] { box.Paths.ToggleShortcut, box.Paths.SettingsShortcut, box.Paths.DesktopShortcut },
+                path => Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(path)!.IconPath));
+        });
+
+        [Fact]
+        public void Save_choosing_windows_restores_original_accent() => Run(box =>
+        {
+            Old(box);
+
+            box.Installer().Save(Chosen(null), Keys);
+
+            Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+            Assert.Equal(FakeWindows.WindowsPalette(), box.Windows.Registry.Value(FakeWindows.Accent, "AccentPalette"));
+            // The PC is in light mode, where these settings do not show the accent.
+            Assert.Equal(0, box.Windows.Registry.Value(FakeWindows.Dwm, "ColorPrevalence"));
+            // The icon gets the restored color, not the one being replaced.
+            Assert.True(File.Exists(box.Icon(RedColor)));
+            Assert.False(File.Exists(box.Icon(BlueColor)));
+        });
+
+        [Fact]
+        public void Install_choosing_windows_restores_a_tried_color() => Run(box =>
+        {
+            box.Windows.Applier.Apply(Chosen(GreenColor), dark: false);
+
+            box.Installer().Install(box.Source, Chosen(null), Keys);
+
+            Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+            Assert.True(File.Exists(box.Icon(RedColor)));
+        });
+
+        [Fact]
+        public void Save_and_update_do_not_recreate_a_deleted_desktop_icon() => Run(box =>
+        {
+            Old(box);
+            File.Delete(box.Paths.DesktopShortcut);
+
+            box.Installer().Save(Chosen(GreenColor), Keys);
+            box.Installer().Update(box.Source, Chosen(GreenColor), Keys);
+
+            Assert.False(File.Exists(box.Paths.DesktopShortcut));
+        });
+
+        [Fact]
+        public void A_desktop_shortcut_of_the_same_name_to_something_else_is_left_alone() => Run(box =>
+        {
+            Old(box);
+            box.Shortcuts.Write(new Shortcut { Path = box.Paths.DesktopShortcut, Target = @"C:\other.exe" });
+            var theirs = File.ReadAllText(box.Paths.DesktopShortcut);
+
+            box.Installer().Save(Chosen(GreenColor), Keys);
+            box.Installer().Uninstall();
+
+            Assert.Equal(theirs, File.ReadAllText(box.Paths.DesktopShortcut));
+        });
+
+        [Fact]
+        public void Update_keeps_settings_keys_and_original_backup() => Run(box =>
+        {
+            Old(box);
+            var settings = File.ReadAllText(box.Paths.SettingsPath);
+            var backup = box.Windows.Store.Load()![ThemeKeys.AccentColor]!.Value;
+            box.Windows.Registry.Set(UninstallKey, "DisplayVersion", Text("1.0.0"));
+            var installer = box.Installer();
+
+            installer.Update(box.Source, SettingsFile.Read(box.Paths.SettingsPath).Settings!, installer.InstalledHotKey!.Value);
+
+            Assert.Equal("new exe", File.ReadAllText(box.Paths.ExePath));
+            Assert.Equal("2.0.0", box.Windows.Registry.Value(UninstallKey, "DisplayVersion"));
+            Assert.Equal(settings, File.ReadAllText(box.Paths.SettingsPath));
+            Assert.Equal(Keys, installer.InstalledHotKey);
+            Assert.Equal(backup, box.Windows.Store.Load()![ThemeKeys.AccentColor]!.Value);
+        });
+
+        [Fact]
+        public void Update_keeping_the_windows_setting_leaves_the_accent_alone() => Run(box =>
+        {
+            Old(box);
+            SettingsFile.Write(box.Paths.SettingsPath, Chosen(null)); // edited by hand
+
+            box.Installer().Update(box.Source, Chosen(null), Keys);
+
+            Assert.Equal(FakeWindows.Blue, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+            Assert.True(File.Exists(box.Icon(BlueColor)));
+        });
+
+        [Fact]
+        public void Update_newly_choosing_windows_restores_original_accent() => Run(box =>
+        {
+            Old(box);
+
+            box.Installer().Update(box.Source, Chosen(null), Keys);
+
+            Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+        });
+
+        [Fact]
+        public void Update_with_locked_exe_reports_and_keeps_old_version() => Run(box =>
+        {
+            Old(box);
+            var newer = MakeExe(Path.Combine(box.Root, "..", "Newer"), "newer exe");
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+
+            using (new FileStream(box.Paths.ExePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var error = Assert.Throws<InstallException>(
+                    () => box.Installer().Update(newer, Chosen(GreenColor), Keys));
+                Assert.Equal("error_app_is_open", error.StringId);
+            }
+
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Uninstall_removes_only_its_own_files() => Run(box =>
+        {
+            var before = box.Disk();
+            Old(box);
+            foreach (var name in new[] { "log.txt", "guide-eng.pdf", "guide-spa.pdf" })
+            {
+                File.WriteAllText(Path.Combine(box.Paths.DataFolder, name), "ours");
+            }
+
+            File.WriteAllText(box.Paths.SettingsPath + ".tmp", "ours");
+            var stranger = Path.Combine(box.Paths.DataFolder, "notes.txt");
+            File.WriteAllText(stranger, "not ours");
+
+            box.Installer().Uninstall();
+
+            Assert.Equal(new[] { stranger }, box.Files());
+            Assert.False(Directory.Exists(box.Paths.ProgramFolder));
+            Assert.False(Directory.Exists(box.Paths.SettingsFolder));
+            Assert.DoesNotContain(box.Windows.Registry.Dump(), line => line.Contains("LightDarkToggle"));
+            Assert.Empty(box.Log.Errors);
+
+            File.Delete(stranger);
+            Directory.Delete(box.Paths.DataFolder);
+            Assert.Equal(before, box.Disk());
+        });
+
+        [Fact]
+        public void Uninstall_restores_accent_and_keeps_mode() => Run(box =>
+        {
+            var registry = box.Windows.Registry.Dump();
+            Old(box);
+            box.Windows.Theme.SetDark(true);
+            var announced = box.Windows.Broadcaster.Count;
+
+            box.Installer().Uninstall();
+
+            Assert.True(box.Windows.Theme.IsDark);
+            box.Windows.Theme.SetDark(false);
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+            Assert.Equal(announced + 1, box.Windows.Broadcaster.Count);
+        });
+
+        [Fact]
+        public void Uninstall_twice_is_harmless() => Run(box =>
+        {
+            Old(box);
+            box.Installer().Uninstall();
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+
+            box.Installer().Uninstall();
+
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+            Assert.Empty(box.Log.Errors);
+        });
+
+        [Fact]
+        public void Uninstall_continues_past_a_locked_guide() => Run(box =>
+        {
+            Old(box);
+            var guide = Path.Combine(box.Paths.DataFolder, "guide-eng.pdf");
+            File.WriteAllText(guide, "guide");
+
+            using (new FileStream(guide, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                box.Installer().Uninstall();
+            }
+
+            Assert.Equal(new[] { guide }, box.Files());
+            Assert.Null(box.Windows.Registry.Get(UninstallKey, "DisplayName"));
+            Assert.Single(box.Log.Errors);
+        });
+
+        [Fact]
+        public void Uninstall_with_locked_exe_removes_nothing() => Run(box =>
+        {
+            Old(box);
+            var disk = box.Disk();
+            var registry = box.Windows.Registry.Dump();
+
+            using (new FileStream(box.Paths.ExePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var error = Assert.Throws<InstallException>(() => box.Installer().Uninstall());
+                Assert.Equal("error_app_is_open", error.StringId);
+            }
+
+            Assert.Equal(disk, box.Disk());
+            Assert.Equal(registry, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Uninstall_that_cannot_restore_the_accent_keeps_the_backup() => Run(box =>
+        {
+            Old(box);
+            box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "AccentPalette");
+
+            box.Installer().Uninstall();
+
+            Assert.NotNull(box.Windows.Store.Load());
+            Assert.False(File.Exists(box.Paths.ExePath));
+            Assert.Single(box.Log.Errors);
+
+            box.Installer().Uninstall();
+            Assert.Null(box.Windows.Store.Load());
+            Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
+        });
+
+        [Theory]
+        [InlineData("1.9.9", InstallState.RunningIsNewer)]
+        [InlineData("2.0.0", InstallState.SameVersion)]
+        [InlineData("2.0.0.0", InstallState.SameVersion)]
+        [InlineData("2.1.0", InstallState.RunningIsOlder)]
+        [InlineData("10.0.0", InstallState.RunningIsOlder)]
+        [InlineData("garbage", InstallState.RunningIsNewer)]
+        [InlineData(null, InstallState.RunningIsNewer)]
+        public void State_compares_versions(string? installed, InstallState expected) => Run(box =>
+        {
+            Assert.Equal(InstallState.NotInstalled, box.Installer().State(Running));
+            Old(box);
+            if (installed == null)
+            {
+                box.Windows.Registry.DeleteValue(UninstallKey, "DisplayVersion");
+            }
+            else
+            {
+                box.Windows.Registry.Set(UninstallKey, "DisplayVersion", Text(installed));
+            }
+
+            Assert.Equal(expected, box.Installer().State(Running));
+
+            File.Delete(box.Paths.ExePath);
+            Assert.Equal(InstallState.NotInstalled, box.Installer().State(Running));
+        });
+
+        [Fact]
+        public void State_with_an_unreadable_version_lets_an_update_repair() => Run(box =>
+        {
+            Old(box);
+            box.Windows.Registry.FailingKey = UninstallKey;
+
+            Assert.Equal(InstallState.RunningIsNewer, box.Installer().State(Running));
+        });
+
+        // Installed with blue, and with the announcement count at one.
+        private static void Old(InstallSandbox box) =>
+            box.Installer().Install(box.Source, Chosen(BlueColor), Keys);
+
+        private static RegistryEntry Text(string value) =>
+            new RegistryEntry(value, Microsoft.Win32.RegistryValueKind.String);
+
+        private static Action<string, string> FailOnce(string failingKey, string failingName)
+        {
+            var failed = false;
+            return (key, name) =>
+            {
+                if (!failed && key == failingKey && name == failingName)
+                {
+                    failed = true;
+                    throw new IOException("Fake failure on " + name);
+                }
+            };
+        }
+    }
+}

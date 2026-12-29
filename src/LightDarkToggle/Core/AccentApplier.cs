@@ -53,9 +53,16 @@ namespace LightDarkToggle.Core
                 return;
             }
 
-            var colorIsOurs = store.LastWrittenAccent is Rgb written && theme.Accent == written;
-            theme.Restore(original, colorIsOurs ? ThemeKeys.Prevalence.Concat(ThemeKeys.Colors) : ThemeKeys.Prevalence);
+            theme.Restore(original, ColorIsOurs ? ThemeKeys.Prevalence.Concat(ThemeKeys.Colors) : ThemeKeys.Prevalence);
             store.LastWrittenAccent = null;
         }
+
+        /// <summary>The accent there would be after <see cref="RestoreOriginalAccent"/>.</summary>
+        public Rgb? AccentAfterRestore() => ColorIsOurs && store.Load() is ThemeSnapshot original
+            ? original[ThemeKeys.AccentColor]?.AsNumber() is uint number ? Rgb.FromAbgr(number) : (Rgb?)null
+            : theme.Accent;
+
+        // False for a color the app never wrote, or one changed in Windows since.
+        private bool ColorIsOurs => store.LastWrittenAccent is Rgb written && theme.Accent == written;
     }
 }

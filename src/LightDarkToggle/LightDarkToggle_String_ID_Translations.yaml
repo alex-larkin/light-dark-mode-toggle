@@ -42,3 +42,19 @@ strings:
     context: "A message box shown when the shortcut key could not switch the mode. Use the names Windows Settings itself shows in that language."
     eng: "Light Dark Toggle could not switch between light and dark mode. You can change it in Windows Settings > Personalization > Colors."
     spa: "Light Dark Toggle no pudo cambiar entre el modo claro y el modo oscuro. Puede cambiarlo en Configuración de Windows > Personalización > Colores."
+  confirm_uninstall:
+    context: "A yes or no question before the app is uninstalled."
+    eng: "Uninstall Light Dark Toggle?\n\nThis removes its shortcuts, settings and files, and puts your original accent color back. Windows stays in the light or dark mode it is in now."
+    spa: "¿Desea desinstalar Light Dark Toggle?\n\nSe quitarán sus accesos directos, ajustes y archivos, y se restaurará su color de énfasis original. Windows seguirá en el modo claro u oscuro en que está ahora."
+  message_uninstalled:
+    context: "A message box shown when uninstalling has finished."
+    eng: "Light Dark Toggle was uninstalled."
+    spa: "Se desinstaló Light Dark Toggle."
+  error_uninstall_failed:
+    context: "A message box shown when uninstalling failed. Do not translate the folder or file name."
+    eng: "Light Dark Toggle could not be uninstalled. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
+    spa: "No se pudo desinstalar Light Dark Toggle. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+  error_app_is_open:
+    context: "A message box shown when the app's program file is in use, so it cannot be replaced or removed."
+    eng: "Light Dark Toggle is still open. Close it, wait a few seconds and try again."
+    spa: "Light Dark Toggle todavía está abierto. Ciérrelo, espere unos segundos e inténtelo de nuevo."
