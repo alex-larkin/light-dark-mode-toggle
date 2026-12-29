@@ -56,8 +56,8 @@ strings:
     spa: "El archivo de ajustes tiene un error, así que se muestran las opciones estándar. Al guardar se reemplaza el archivo."
   error_settings_unreadable:
     context: "The settings file exists but cannot be opened."
-    eng: "The settings file could not be opened, so the standard choices are shown."
-    spa: "No se pudo abrir el archivo de ajustes, así que se muestran las opciones estándar."
+    eng: "The settings file could not be opened, so the standard choices are shown. Saving replaces the file."
+    spa: "No se pudo abrir el archivo de ajustes, así que se muestran las opciones estándar. Al guardar se reemplaza el archivo."
   error_settings_color:
     context: "A bad color in the settings file. {0} is the line number, {1} what the user typed. Do not translate the word windows."
     eng: "Line {0}: \"{1}\" is not a color. Use # followed by six digits or letters from A to F, such as \"#E81123\", or the word windows."
@@ -110,3 +110,207 @@ strings:
     context: "A message box shown when the app's program file is in use, so it cannot be replaced or removed."
     eng: "Light Dark Toggle is still open. Close it, wait a few seconds and try again."
     spa: "Light Dark Toggle todavía está abierto. Ciérrelo, espere unos segundos e inténtelo de nuevo."
+  label_tagline:
+    context: "The heading of the small first view."
+    eng: "Switch Windows between light and dark with one shortcut"
+    spa: "Cambie Windows entre modo claro y oscuro con un solo atajo"
+  label_light_mode:
+    context: "A checkbox, and the name in the light preview picture. Use the name Windows uses."
+    eng: "Light mode"
+    spa: "Modo claro"
+  label_dark_mode:
+    context: "A checkbox, and the name in the dark preview picture. Use the name Windows uses."
+    eng: "Dark mode"
+    spa: "Modo oscuro"
+  name_preview_colored:
+    context: "Read aloud by screen readers for a preview picture. {0} is Light mode or Dark mode."
+    eng: "{0} preview: the taskbar and title bars use the accent color"
+    spa: "Vista previa del {0}: la barra de tareas y las barras de título usan el color de énfasis"
+  name_preview_plain:
+    context: "Read aloud by screen readers for a preview picture. {0} is Light mode or Dark mode."
+    eng: "{0} preview: the taskbar and title bars do not use the accent color"
+    spa: "Vista previa del {0}: la barra de tareas y las barras de título no usan el color de énfasis"
+  label_summary_color:
+    context: "A label in the summary of the first view."
+    eng: "Color"
+    spa: "Color"
+  label_summary_icon:
+    context: "A label in the summary of the first view."
+    eng: "Icon"
+    spa: "Icono"
+  label_summary_shortcut:
+    context: "A label in the summary of the first view, for the keyboard shortcut."
+    eng: "Shortcut"
+    spa: "Atajo"
+  summary_icon_desktop:
+    context: "Beside a picture of the icon."
+    eng: "On your desktop"
+    spa: "En su escritorio"
+  summary_windows_color:
+    context: "The color chosen when the user keeps the color Windows has."
+    eng: "Your Windows color"
+    spa: "Su color de Windows"
+  summary_in_dark:
+    context: "{0} is a color name or code."
+    eng: "{0}, in dark mode"
+    spa: "{0}, en el modo oscuro"
+  summary_in_light:
+    context: "{0} is a color name or code."
+    eng: "{0}, in light mode"
+    spa: "{0}, en el modo claro"
+  summary_in_both:
+    context: "{0} is a color name or code."
+    eng: "{0}, in dark and light mode"
+    spa: "{0}, en los modos oscuro y claro"
+  summary_in_neither:
+    context: "{0} is a color name or code."
+    eng: "{0}, not on the taskbar or title bars"
+    spa: "{0}, sin mostrarse en la barra de tareas ni en las barras de título"
+  heading_accent_color:
+    context: "A heading. Use the name Windows uses for the accent color."
+    eng: "Accent color"
+    spa: "Color de énfasis"
+  button_windows_color:
+    context: "A choice beside the color grid."
+    eng: "Use my Windows color"
+    spa: "Usar mi color de Windows"
+  button_custom:
+    context: "Opens the Windows color dialog."
+    eng: "Custom..."
+    spa: "Personalizado..."
+  name_color_swatch:
+    context: "Read aloud by screen readers for one color of the grid. {0} is the color code."
+    eng: "Color {0}"
+    spa: "Color {0}"
+  name_custom_color:
+    context: "Read aloud by screen readers when a color from the Custom... dialog is chosen. {0} is the color code."
+    eng: "Custom... ({0} selected)"
+    spa: "Personalizado... ({0} seleccionado)"
+  label_show_in:
+    context: "Above the two mode checkboxes."
+    eng: "Show it on the taskbar and title bars in:"
+    spa: "Mostrarlo en la barra de tareas y en las barras de título en:"
+  heading_shortcut:
+    context: "A heading."
+    eng: "Keyboard shortcut"
+    spa: "Atajo de teclado"
+  hint_keys_press:
+    context: "Beside the box that records the shortcut keys."
+    eng: "Click the box, then press the keys you want."
+    spa: "Haga clic en el cuadro y presione las teclas que desee."
+  name_hotkey:
+    context: "Read aloud by screen readers for the box that records the shortcut keys. {0} is the keys."
+    eng: "Keyboard shortcut: {0}"
+    spa: "Atajo de teclado: {0}"
+  hint_keys_not_allowed:
+    context: "Shown when the pressed keys cannot be used as a shortcut."
+    eng: "Those keys cannot be used. Press at least two of Ctrl, Alt and Shift with a letter, a number or F1 to F11."
+    spa: "No se pueden usar esas teclas. Presione al menos dos de Ctrl, Alt y Mayús junto con una letra, un número o de F1 a F11."
+  button_customize:
+    context: "Shows the full page of choices."
+    eng: "Customize..."
+    spa: "Personalizar..."
+  button_show_less:
+    context: "Goes back to the small first view."
+    eng: "Show less"
+    spa: "Mostrar menos"
+  button_try:
+    context: "Switches the mode once, to see how the choices look."
+    eng: "Try it"
+    spa: "Probar"
+  name_page:
+    context: "Read aloud by screen readers for the part of the window that scrolls."
+    eng: "Choices and details"
+    spa: "Opciones y detalles"
+  name_message:
+    context: "Read aloud by screen readers for the message area when it scrolls."
+    eng: "Message"
+    spa: "Mensaje"
+  label_changes_notice_installed:
+    context: "The notice above the buttons once the app is installed. {0} is the main button, Save or Update."
+    eng: "\"Try it\" and \"{0}\" change your Windows theme and color settings right away."
+    spa: "«Probar» y «{0}» cambian de inmediato el tema y los colores de Windows."
+  link_details:
+    context: "A link that shows and hides the list of everything the app changes."
+    eng: "See exactly what changes"
+    spa: "Ver exactamente qué cambia"
+  heading_details_settings:
+    context: "A heading in the list of changes."
+    eng: "Windows settings"
+    spa: "Configuración de Windows"
+  details_mode:
+    context: "In the list of changes."
+    eng: "Light or dark mode: it changes only when you use \"Try it\" or the shortcut."
+    spa: "Modo claro u oscuro: solo cambia cuando usa «Probar» o el atajo."
+  details_accent_shown:
+    context: "In the list of changes."
+    eng: "Whether the accent color shows on Start, the taskbar and title bars: on or off in each mode, as you tick the boxes."
+    spa: "Si el color de énfasis se muestra en Inicio, la barra de tareas y las barras de título: activado o desactivado en cada modo, según las casillas que marque."
+  details_accent_color:
+    context: "In the list of changes."
+    eng: "If you choose a color: it becomes your Windows accent color, which may also change buttons, links and highlights in Windows and some apps, in both modes. Automatic accent color from your wallpaper is turned off."
+    spa: "Si elige un color: pasa a ser el color de énfasis de Windows, que también puede cambiar botones, vínculos y resaltados en Windows y en algunas aplicaciones, en ambos modos. Se desactiva el color de énfasis automático tomado del fondo de pantalla."
+  details_windows_color:
+    context: "In the list of changes."
+    eng: "If you use your Windows color: the color is left as it is. If this app had changed it, your original color comes back."
+    spa: "Si usa su color de Windows: el color se deja como está. Si esta aplicación lo había cambiado, vuelve su color original."
+  details_backup:
+    context: "In the list of changes."
+    eng: "Before the first change, your original colors are saved in the registry so that they can be put back."
+    spa: "Antes del primer cambio, sus colores originales se guardan en el Registro para poder restaurarlos."
+  heading_details_files:
+    context: "A heading in the list of changes."
+    eng: "Files"
+    spa: "Archivos"
+  details_file_program:
+    context: "In the list of changes. Do not translate the folder names."
+    eng: "The app: %LocalAppData%\\Programs\\LightDarkToggle"
+    spa: "La aplicación: %LocalAppData%\\Programs\\LightDarkToggle"
+  details_file_settings:
+    context: "In the list of changes. Do not translate the folder or file name."
+    eng: "Your choices: %AppData%\\LightDarkToggle\\settings.yaml"
+    spa: "Sus opciones: %AppData%\\LightDarkToggle\\settings.yaml"
+  details_file_data:
+    context: "In the list of changes. Do not translate the folder names."
+    eng: "The icon and an error log: %LocalAppData%\\LightDarkToggle"
+    spa: "El icono y un registro de errores: %LocalAppData%\\LightDarkToggle"
+  heading_details_shortcuts:
+    context: "A heading in the list of changes."
+    eng: "Shortcuts and app list"
+    spa: "Accesos directos y lista de aplicaciones"
+  details_shortcut_toggle:
+    context: "In the list of changes. {0} is the shortcut keys."
+    eng: "\"Light Dark Toggle\" in the Start menu, with the keys {0}."
+    spa: "«Light Dark Toggle» en el menú Inicio, con las teclas {0}."
+  details_shortcut_settings:
+    context: "In the list of changes. The quoted name is the same in all languages."
+    eng: "\"Light Dark Toggle Settings\" in the Start menu."
+    spa: "«Light Dark Toggle Settings» en el menú Inicio."
+  details_shortcut_desktop:
+    context: "In the list of changes."
+    eng: "\"Light Dark Toggle\" on the desktop. Installing replaces a desktop shortcut that already has that name."
+    spa: "«Light Dark Toggle» en el escritorio. Al instalar se reemplaza cualquier acceso directo del escritorio que ya tenga ese nombre."
+  details_installed_apps:
+    context: "In the list of changes. Use the names Windows Settings itself shows."
+    eng: "An entry in Windows Settings > Apps > Installed apps. Everything is for your account only."
+    spa: "Una entrada en Configuración de Windows > Aplicaciones > Aplicaciones instaladas. Todo es solo para su cuenta."
+  details_undo:
+    context: "At the end of the list of changes."
+    eng: "Uninstalling removes all of this and puts your original colors back, unless you have changed the color in Windows since. Windows stays in the light or dark mode it is in."
+    spa: "Al desinstalar se quita todo esto y se restauran sus colores originales, a menos que haya cambiado el color en Windows desde entonces. Windows sigue en el modo claro u oscuro en que esté."
+  link_open_settings:
+    context: "A link that opens the settings file in Notepad."
+    eng: "Open settings file"
+    spa: "Abrir el archivo de ajustes"
+  link_uninstall:
+    context: "A link that uninstalls the app, after asking."
+    eng: "Uninstall..."
+    spa: "Desinstalar..."
+  message_newer_installed:
+    context: "A message box shown when an older copy of the app is started."
+    eng: "A newer version of Light Dark Toggle is already installed. Its settings will open now."
+    spa: "Ya está instalada una versión más reciente de Light Dark Toggle. Ahora se abrirán sus ajustes."
+  error_window_failed:
+    context: "A message box or message after an unexpected problem in the settings window. Do not translate the folder or file name."
+    eng: "Something went wrong in Light Dark Toggle. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
+    spa: "Algo salió mal en Light Dark Toggle. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."

@@ -102,6 +102,11 @@ namespace LightDarkToggle.UI
 
         public bool IsInstalled => isInstalled;
 
+        /// <summary>The Windows mode now, which the window follows.</summary>
+        public bool IsWindowsDark => theme.IsDark;
+
+        public string SettingsPath => paths.SettingsPath;
+
         /// <summary>Whether the full page shows.</summary>
         public bool IsExpanded
         {
@@ -246,6 +251,13 @@ namespace LightDarkToggle.UI
 
             ShowInstalled();
             return true;
+        }
+
+        /// <summary>Logs something unexpected that stopped one action, and says so in <see cref="Message"/>.</summary>
+        public void ReportProblem(string what, Exception e)
+        {
+            log.Error(what, e);
+            SetNotice(Text.Get("error_window_failed"));
         }
 
         /// <summary>Puts back what "Try it" changed, unless it has been installed or saved since. Never throws.</summary>

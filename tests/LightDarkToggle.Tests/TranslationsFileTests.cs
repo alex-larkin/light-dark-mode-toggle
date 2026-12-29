@@ -16,9 +16,6 @@ namespace LightDarkToggle.Tests
 {
     public class TranslationsFileTests
     {
-        // Written ahead of the screens that show them. Remove once Task 9 uses them.
-        private static readonly string[] NotYetUsed = { "label_changes_notice" };
-
         private static readonly string SourceFolder = FindSourceFolder();
 
         private static StringTable Load() => StringTable.Parse(
@@ -57,7 +54,7 @@ namespace LightDarkToggle.Tests
         public void Every_id_is_used_by_the_source()
         {
             var sources = SourceFiles().Select(File.ReadAllText).ToList();
-            Assert.DoesNotContain(Load().Ids.Except(NotYetUsed), id => !sources.Any(s => Uses(s, id)));
+            Assert.DoesNotContain(Load().Ids, id => !sources.Any(s => Uses(s, id)));
         }
 
         [Fact]

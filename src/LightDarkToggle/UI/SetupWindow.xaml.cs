@@ -1,0 +1,410 @@
+// Written by Claude (Claude Sonnet 5.6) on 29 Dec, 2026, for Alex Larkin.
+// Copyright © 2026 SIL Global
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using LightDarkToggle.Core;
+
+namespace LightDarkToggle.UI
+{
+    /// <summary>
+    /// The setup and settings window, over a <see cref="SetupViewModel"/>. Everything that would reach
+    /// outside the window can be replaced, so that tests open no dialog and start nothing.
+    /// </summary>
+    public partial class SetupWindow : Window
+    {
+        private const int IconPixels = 64;
+
+        private readonly SetupViewModel model;
+        private readonly Dictionary<Rgb, RadioButton> swatches = new Dictionary<Rgb, RadioButton>();
+        private Rgb? drawnColor;
+        private string? shownMessage;
+        private double? workAreaHeight;
+
+        // True while the choices are being set from the model, so that this is not taken for a click.
+        private bool syncing;
+
+        public SetupWindow(SetupViewModel model)
+        {
+            this.model = model;
+            DataContext = model;
+            InitializeComponent();
+            WindowTheme.Follow(this, () => model.IsWindowsDark);
+            AddSwatches();
+
+            ConfirmUninstall = AskToUninstall;
+            PickCustomColor = AskForColor;
+
+            WindowsColor.Checked += (_, __) => Choose(null);
+            CustomColor.Click += (_, __) => ChooseCustom();
+            Keys.Recorded += (_, key) =>
+            {
+                KeyHint.Visibility = Visibility.Collapsed;
+                model.SetHotKey(key);
+            };
+            Keys.Refused += (_, __) => ShowKeyHint();
+            Keys.LostKeyboardFocus += (_, __) => KeyHint.Visibility = Visibility.Collapsed;
+            Customize.Click += (_, __) => Expand(true, ShowLess);
+            ShowLess.Click += (_, __) => Expand(false, Customize);
+            SeeDetails.Click += (_, __) => ToggleDetails();
+            TryButton.Click += (_, __) => model.TryIt();
+            Primary.Click += (_, __) => model.Primary();
+            OpenSettings.Click += (_, __) => OpenSettingsFile();
+            Uninstall.Click += (_, __) => UninstallApp();
+            Scroller.ScrollChanged += (_, __) => TabStopWhenScrollable(Scroller);
+            MessageScroller.ScrollChanged += (_, __) => TabStopWhenScrollable(MessageScroller);
+
+            model.PropertyChanged += OnModelChanged;
+            Closing += (_, __) => model.Closing();
+            SourceInitialized += (_, __) => LimitHeight();
+            LocationChanged += (_, __) => LimitHeight();
+            DpiChanged += (_, __) => LimitHeight();
+            SizeChanged += (_, __) => KeepOnScreen();
+
+            Refresh();
+        }
+
+        /// <summary>Asks whether to uninstall.</summary>
+        public Func<bool> ConfirmUninstall { get; set; }
+
+        /// <summary>Starts uninstalling, which needs this process to end. False if it could not start.</summary>
+        public Func<bool> StartUninstall { get; set; } = () => false;
+
+        /// <summary>Shows the Windows color dialog, starting at a color; null if canceled.</summary>
+        public Func<Rgb, Rgb?> PickCustomColor { get; set; }
+
+        public Action<ProcessStartInfo> StartProgram { get; set; } = info => Process.Start(info)?.Dispose();
+
+        /// <summary>
+        /// The height to fit in, in device-independent units. Null, as in the app, means the work area of
+        /// the monitor the window is on, and the window is then also kept inside it.
+        /// </summary>
+        public double? WorkAreaHeight
+        {
+            get => workAreaHeight;
+            set
+            {
+                workAreaHeight = value;
+                LimitHeight();
+            }
+        }
+
+        /// <summary>Black or white, whichever reads better on a color; one of them always reads well.</summary>
+        public static Color InkOn(Rgb color)
+        {
+            static double Channel(byte value)
+            {
+                var c = value / 255.0;
+                return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            }
+
+            var luminance = (0.2126 * Channel(color.R)) + (0.7152 * Channel(color.G)) + (0.0722 * Channel(color.B));
+            var withBlack = (luminance + 0.05) / 0.05;
+            var withWhite = 1.05 / (luminance + 0.05);
+            return withBlack >= withWhite ? Colors.Black : Colors.White;
+        }
+
+        /// <summary>Notepad, by its full path, on the settings file.</summary>
+        private ProcessStartInfo Notepad() => new ProcessStartInfo(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe"),
+            "\"" + model.SettingsPath + "\"")
+        {
+            UseShellExecute = false,
+        };
+
+        private static SolidColorBrush Brush(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
+        private static SolidColorBrush Brush(Rgb color) => Brush(Color.FromRgb(color.R, color.G, color.B));
+
+        private static void Show(UIElement element, bool shown) =>
+            element.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+
+        // So that the keyboard can scroll text that has nothing else to focus.
+        private static void TabStopWhenScrollable(ScrollViewer scroller) =>
+            scroller.IsTabStop = scroller.ScrollableHeight > 0;
+
+        private void AddSwatches()
+        {
+            var style = (Style)FindResource("Swatch");
+            foreach (var color in model.Swatches)
+            {
+                var swatch = new RadioButton
+                {
+                    Style = style,
+                    GroupName = "Accent",
+                    Background = Brush(color),
+                    Foreground = Brush(InkOn(color)),
+                    ToolTip = color.ToHex(),
+                };
+                AutomationProperties.SetName(swatch, Text.Get("name_color_swatch", color.ToHex()));
+                swatch.Checked += (_, __) => Choose(color);
+                swatches[color] = swatch;
+                Swatches.Children.Add(swatch);
+            }
+        }
+
+        private void Choose(Rgb? color)
+        {
+            if (syncing)
+            {
+                return;
+            }
+
+            if (color is Rgb chosen)
+            {
+                model.PickColor(chosen);
+            }
+            else
+            {
+                model.UseWindowsColor();
+            }
+        }
+
+        private void ChooseCustom()
+        {
+            if (PickCustomColor(model.ShownColor) is Rgb color)
+            {
+                model.PickColor(color);
+            }
+        }
+
+        private void OnModelChanged(object sender, PropertyChangedEventArgs e) => Refresh();
+
+        // Everything that is not simply bound.
+        private void Refresh()
+        {
+            var installed = model.IsInstalled;
+            var expanded = model.IsExpanded;
+            Show(Tagline, !expanded);
+            Show(CompactPanel, !expanded);
+            Show(FullPanel, expanded);
+            Show(Customize, !expanded);
+            Show(ShowLess, expanded && !installed);
+            Show(InstalledLinks, installed);
+            Show(Details, model.ShowDetails);
+
+            var primary = Text.Get(model.PrimaryButtonId);
+            Primary.Content = primary;
+            Notice.Text = installed
+                ? Text.Get("label_changes_notice_installed", primary)
+                : Text.Get("label_changes_notice");
+
+            RefreshColor();
+
+            LightPreview.Accent = DarkPreview.Accent = model.ShownColor;
+            LightPreview.Shown = model.UseInLight;
+            DarkPreview.Shown = model.UseInDark;
+
+            Keys.Content = model.HotKeyText;
+            AutomationProperties.SetName(Keys, Text.Get("name_hotkey", model.HotKeyText));
+            DetailsToggle.Text = Text.Get("details_shortcut_toggle", model.HotKeyText);
+            Show(KeyNote, model.KeyNote != null);
+
+            RefreshMessage();
+        }
+
+        private void RefreshColor()
+        {
+            var chosen = model.ChosenColor;
+            var shown = model.ShownColor;
+
+            syncing = true;
+            WindowsColor.IsChecked = chosen == null;
+            foreach (var pair in swatches)
+            {
+                pair.Value.IsChecked = chosen == pair.Key;
+            }
+
+            syncing = false;
+
+            var custom = chosen is Rgb color && !swatches.ContainsKey(color);
+            Show(CustomMark, custom);
+            AutomationProperties.SetName(
+                CustomColor,
+                custom ? Text.Get("name_custom_color", shown.ToHex()) : Text.Get("button_custom"));
+            CustomSwatch.Background = Brush(shown);
+
+            var name = chosen?.ToHex() ?? Text.Get("summary_windows_color");
+            var where = model.UseInDark
+                ? model.UseInLight ? "summary_in_both" : "summary_in_dark"
+                : model.UseInLight ? "summary_in_light" : "summary_in_neither";
+            SummaryColor.Text = Text.Get(where, name);
+            SummarySwatch.Background = Brush(shown);
+
+            if (drawnColor != shown)
+            {
+                drawnColor = shown;
+                SummaryIcon.Source = IconWriter.Render(shown, IconPixels);
+                Primary.Background = Brush(shown);
+                Primary.Foreground = Brush(InkOn(shown));
+            }
+        }
+
+        private void RefreshMessage()
+        {
+            var message = model.Message;
+            Show(MessageCard, message != null);
+            if (message == shownMessage)
+            {
+                return;
+            }
+
+            shownMessage = message;
+            MessageText.Text = message ?? "";
+            MessageScroller.ScrollToTop();
+            if (message != null)
+            {
+                // Once it is laid out, have screen readers say it.
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => Announce(MessageText)));
+            }
+        }
+
+        private static void Announce(UIElement element) =>
+            UIElementAutomationPeer.CreatePeerForElement(element)?.RaiseAutomationEvent(
+                AutomationEvents.LiveRegionChanged);
+
+        private void ShowKeyHint()
+        {
+            KeyHint.Visibility = Visibility.Visible;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                KeyHint.BringIntoView();
+                Announce(KeyHint);
+            }));
+        }
+
+        // The button that was pressed disappears, so focus goes to the one that takes its place.
+        private void Expand(bool expanded, Button next)
+        {
+            var focused = Customize.IsKeyboardFocused || ShowLess.IsKeyboardFocused;
+            model.IsExpanded = expanded;
+            if (focused)
+            {
+                UpdateLayout();
+                next.Focus();
+            }
+        }
+
+        private void ToggleDetails()
+        {
+            model.ShowDetails = !model.ShowDetails;
+            if (!model.ShowDetails)
+            {
+                return;
+            }
+
+            // The link is below the list, so scroll to where the list starts.
+            UpdateLayout();
+            Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + Details.TranslatePoint(new Point(), Scroller).Y);
+        }
+
+        private void OpenSettingsFile()
+        {
+            try
+            {
+                StartProgram(Notepad());
+            }
+            catch (Exception e)
+            {
+                model.ReportProblem("Could not open the settings file.", e);
+            }
+        }
+
+        private void UninstallApp()
+        {
+            if (!ConfirmUninstall())
+            {
+                return;
+            }
+
+            // What was tried is put back before uninstalling puts back the original colors.
+            model.Closing();
+            if (StartUninstall())
+            {
+                // At once, or the exe stays in use.
+                Close();
+            }
+        }
+
+        private bool AskToUninstall() => MessageBox.Show(
+            this, Text.Get("confirm_uninstall"), Title, MessageBoxButton.YesNo, MessageBoxImage.Question,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
+
+        private Rgb? AskForColor(Rgb start)
+        {
+            using var dialog = new System.Windows.Forms.ColorDialog
+            {
+                FullOpen = true,
+                Color = System.Drawing.Color.FromArgb(start.R, start.G, start.B),
+            };
+            var owner = new DialogOwner(new WindowInteropHelper(this).Handle);
+            return dialog.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK
+                ? new Rgb(dialog.Color.R, dialog.Color.G, dialog.Color.B)
+                : (Rgb?)null;
+        }
+
+        // The work area of the window's monitor; before there is a window, that of the main one.
+        private Rect WorkArea()
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero)
+            {
+                return SystemParameters.WorkArea;
+            }
+
+            var area = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+            var scale = VisualTreeHelper.GetDpi(this);
+            return new Rect(
+                area.X / scale.DpiScaleX, area.Y / scale.DpiScaleY,
+                area.Width / scale.DpiScaleX, area.Height / scale.DpiScaleY);
+        }
+
+        private void LimitHeight()
+        {
+            var height = WorkAreaHeight ?? WorkArea().Height;
+            MaxHeight = height;
+
+            // A long message scrolls, rather than pushing the choices out of a small screen.
+            MessageScroller.MaxHeight = Math.Max(90, height * 0.22);
+        }
+
+        // The window grows downward when it expands.
+        private void KeepOnScreen()
+        {
+            if (WorkAreaHeight != null || WindowState != WindowState.Normal)
+            {
+                return;
+            }
+
+            var area = WorkArea();
+            if (Top + ActualHeight > area.Bottom)
+            {
+                Top = Math.Max(area.Top, area.Bottom - ActualHeight);
+            }
+        }
+
+        private sealed class DialogOwner : System.Windows.Forms.IWin32Window
+        {
+            public DialogOwner(IntPtr handle) => Handle = handle;
+
+            public IntPtr Handle { get; }
+        }
+    }
+}

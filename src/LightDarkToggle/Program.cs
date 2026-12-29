@@ -9,6 +9,8 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using LightDarkToggle.Core;
 using LightDarkToggle.Platform;
 using LightDarkToggle.UI;
@@ -20,6 +22,8 @@ namespace LightDarkToggle
     internal static class Program
     {
         private const string ToggleMutex = @"Local\LightDarkToggle.Toggle";
+        private const string WindowMutex = @"Local\LightDarkToggle.Window";
+        private const string WindowMarker = "LightDarkToggle.SetupWindow";
 
         // MessageBox styles. Every box also asks to come to the front.
         private const uint OkOnly = 0x0; // MB_OK
@@ -35,6 +39,7 @@ namespace LightDarkToggle
         private const int BadArguments = 2;
 
         private static readonly TimeSpan FirstProcessWait = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan OpeningWait = TimeSpan.FromSeconds(10);
 
         [STAThread]
         private static int Main(string[] args)
@@ -43,7 +48,7 @@ namespace LightDarkToggle
             switch (command.Kind)
             {
                 case CommandKind.Window:
-                    return 0;
+                    return OpenSetup();
                 case CommandKind.Toggle:
                     return Toggle();
                 case CommandKind.Install:
@@ -98,7 +103,90 @@ namespace LightDarkToggle
             }
         }
 
-        // A running exe cannot delete itself, so a copy in the temporary folder does the work.
+        private static int OpenSetup()
+        {
+            var log = FileLog.ForCurrentUser();
+            try
+            {
+                var paths = InstallPaths.ForCurrentUser();
+                var registry = new WindowsRegistry();
+                var theme = new WindowsTheme(registry, new SettingsBroadcaster());
+                var installer = NewInstaller(paths, registry, theme, log);
+
+                // An older copy only hands over. The installed exe itself is never "older" than what is
+                // installed, whatever the entry says, so it cannot keep starting itself.
+                if (installer.State(RunningVersion) == InstallState.RunningIsOlder
+                    && !string.Equals(RunningExe, paths.ExePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    Show(Text.Get("message_newer_installed"), OkOnly | InformationIcon);
+                    using var installed = Process.Start(
+                        new ProcessStartInfo(paths.ExePath, "--settings") { UseShellExecute = false });
+                    return 0;
+                }
+
+                using var only = SingleWindow.TryClaim(WindowMutex);
+                if (only == null)
+                {
+                    if (!SingleWindow.BringForward(WindowMarker, OpeningWait))
+                    {
+                        log.Error("A window is already open, but it could not be brought to the front.");
+                    }
+
+                    return 0;
+                }
+
+                return ShowSetup(log, paths, registry, theme, installer);
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not open the window.", e);
+                Show(Text.Get("error_window_failed"), ErrorIcon);
+                return Failed;
+            }
+        }
+
+        // Everything that needs WPF, which a toggle must not load.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int ShowSetup(
+            ILog log, InstallPaths paths, IRegistry registry, WindowsTheme theme, Installer installer)
+        {
+            var model = new SetupViewModel(
+                installer, HotKeyProbe.ForCurrentUser(), paths, theme, new OriginalThemeStore(registry),
+                RunningVersion, RunningExe, log, action => InTurn(log, action));
+            var window = new SetupWindow(model) { StartUninstall = () => HandOffUninstall(log, quiet: false) };
+            window.SourceInitialized += (_, __) =>
+                SingleWindow.Mark(new WindowInteropHelper(window).Handle, WindowMarker);
+            window.Closing += (_, __) =>
+                SingleWindow.Unmark(new WindowInteropHelper(window).Handle, WindowMarker);
+
+            var failed = false;
+            Dispatcher.CurrentDispatcher.UnhandledException += (_, e) =>
+            {
+                e.Handled = true;
+                log.Error("Unexpected problem in the window.", e.Exception);
+                if (failed)
+                {
+                    return;
+                }
+
+                // Said once, and the window closed, so that a repeating fault cannot pile up message boxes.
+                failed = true;
+                Show(Text.Get("error_window_failed"), ErrorIcon);
+                try
+                {
+                    window.Close();
+                }
+                catch (Exception closing)
+                {
+                    log.Error("Could not close the window.", closing);
+                    Dispatcher.CurrentDispatcher.InvokeShutdown();
+                }
+            };
+
+            window.ShowDialog();
+            return failed ? Failed : 0;
+        }
+
         private static int StartUninstall(bool quiet)
         {
             var log = FileLog.ForCurrentUser();
@@ -109,7 +197,22 @@ namespace LightDarkToggle
                 {
                     return Failed;
                 }
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not ask about uninstalling.", e);
+                return Failed;
+            }
 
+            return HandOffUninstall(log, quiet) ? 0 : Failed;
+        }
+
+        // A running exe cannot delete itself, so a copy in the temporary folder does the work, once this
+        // process has ended.
+        private static bool HandOffUninstall(ILog log, bool quiet)
+        {
+            try
+            {
                 var temporary = Path.GetTempPath();
                 var copy = Path.Combine(temporary, $"LightDarkToggle-uninstall-{Guid.NewGuid():N}.exe");
                 File.Copy(RunningExe, copy);
@@ -121,7 +224,7 @@ namespace LightDarkToggle
                     // Its working directory must not be the folder it is about to remove.
                     WorkingDirectory = temporary,
                 });
-                return 0;
+                return true;
             }
             catch (Exception e)
             {
@@ -131,7 +234,7 @@ namespace LightDarkToggle
                     Show(Text.Get("error_uninstall_failed"), ErrorIcon);
                 }
 
-                return Failed;
+                return false;
             }
         }
 

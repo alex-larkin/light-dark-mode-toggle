@@ -1,0 +1,496 @@
+// Written by Claude (Claude Sonnet 5.6) on 29 Dec, 2026, for Alex Larkin.
+// Copyright © 2026 SIL Global
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using LightDarkToggle.Core;
+using LightDarkToggle.Tests.Fakes;
+using LightDarkToggle.UI;
+using Xunit;
+using static LightDarkToggle.Tests.WindowHarness;
+
+namespace LightDarkToggle.Tests
+{
+    // One at a time: WPF can break for good when two threads first load the same XAML at once.
+    [Collection("Setup window")]
+    public class SetupWindowTests
+    {
+        private static readonly Rgb Yellow = new Rgb(0xFF, 0xB9, 0x00);
+
+        [Theory]
+        [InlineData(false, English)]
+        [InlineData(true, English)]
+        [InlineData(false, Spanish)]
+        [InlineData(true, Spanish)]
+        public void Loads_in_both_themes_and_languages(bool dark, string culture) => Run(culture, box =>
+        {
+            var ids = new HashSet<string>(TranslationIds());
+            using var errors = new BindingErrors();
+            Dark(box, dark);
+            var window = Show(Model(box));
+
+            foreach (var expanded in new[] { false, true })
+            {
+                var model = (SetupViewModel)window.DataContext;
+                model.IsExpanded = expanded;
+                model.ShowDetails = expanded;
+                Pump();
+
+                var texts = Descendants<TextBlock>(window).Where(t => t.IsVisible).Select(t => t.Text).ToList();
+                Assert.NotEmpty(texts);
+                Assert.DoesNotContain(texts, ids.Contains);
+            }
+
+            Assert.Equal(culture == Spanish ? "Instalar" : "Install", Part<Button>(window, "Primary").Content);
+            Assert.Equal(dark ? Color.FromRgb(0x20, 0x20, 0x20) : Color.FromRgb(0xF3, 0xF3, 0xF3), Background(window));
+            Assert.Empty(errors.Messages);
+            window.Close();
+        });
+
+        [Fact]
+        public void A_broken_binding_would_be_noticed() => Run(English, box =>
+        {
+            using var errors = new BindingErrors();
+            var window = Show(Model(box));
+
+            Part<TextBlock>(window, "MessageText").SetBinding(TextBlock.TextProperty, new Binding("NoSuchProperty"));
+            Pump();
+
+            Assert.NotEmpty(errors.Messages);
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(English)]
+        [InlineData(Spanish)]
+        public void Notice_is_visible_before_install_in_both_views(string culture) => Run(culture, box =>
+        {
+            var model = Model(box);
+            var window = Show(model);
+            var notice = Part<TextBlock>(window, "Notice");
+
+            foreach (var expanded in new[] { false, true })
+            {
+                model.IsExpanded = expanded;
+                Pump();
+
+                Assert.True(notice.IsVisible);
+                Assert.Equal(Text.Get("label_changes_notice"), notice.Text);
+                AssertDirectlyAboveTheButtons(window);
+            }
+
+            window.Close();
+        });
+
+        [Fact]
+        public void Installed_view_has_save_links_and_no_show_less() => Run(English, box =>
+        {
+            Install(box, InstallSandbox.Blue);
+            var window = Show(Model(box));
+
+            Assert.Equal("Save", Part<Button>(window, "Primary").Content);
+            Assert.True(Part<Button>(window, "OpenSettings").IsVisible);
+            Assert.True(Part<Button>(window, "Uninstall").IsVisible);
+            Assert.False(Part<Button>(window, "ShowLess").IsVisible);
+            Assert.False(Part<Button>(window, "Customize").IsVisible);
+            Assert.Contains("\"Save\"", Part<TextBlock>(window, "Notice").Text);
+            Assert.DoesNotContain("Install", Part<TextBlock>(window, "Notice").Text);
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Every_control_has_an_accessible_name(bool installed) => Run(English, box =>
+        {
+            if (installed)
+            {
+                Install(box, InstallSandbox.Red);
+            }
+
+            var model = Model(box);
+            var window = Show(model);
+            var names = new List<string>();
+            foreach (var expanded in new[] { false, true })
+            {
+                model.IsExpanded = expanded || installed;
+                Pump();
+                var controls = Descendants<Control>(window)
+                    .Where(c => c.IsVisible && c.Focusable && !(c is ScrollViewer) && !(c.TemplatedParent is ScrollBar))
+                    .ToList();
+                Assert.NotEmpty(controls);
+                foreach (var control in controls)
+                {
+                    var name = UIElementAutomationPeer.CreatePeerForElement(control)?.GetName();
+                    Assert.False(string.IsNullOrWhiteSpace(name), $"{control.GetType().Name} {control.Name} has no name");
+                    names.Add(name!);
+                }
+            }
+
+            Assert.Contains("Color #E81123", names);
+            Assert.Contains("Keyboard shortcut: Ctrl + Alt + D", names);
+            window.Close();
+        });
+
+        [Fact]
+        public void Previews_have_accessible_names_and_the_message_is_a_live_region() => Run(English, box =>
+        {
+            var window = Show(Model(box));
+
+            Assert.Contains("Light mode", AutomationProperties.GetName(Part<ModePreview>(window, "LightPreview")));
+            Assert.Contains("Dark mode", AutomationProperties.GetName(Part<ModePreview>(window, "DarkPreview")));
+            Assert.NotEqual(
+                AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(Part<TextBlock>(window, "MessageText")));
+            window.Close();
+        });
+
+        [Fact]
+        public void Choosing_a_swatch_picks_the_color_and_marks_it_with_more_than_color() => Run(English, box =>
+        {
+            var model = Model(box);
+            var window = Show(model);
+            model.IsExpanded = true;
+            Pump();
+            var swatch = Swatch(window, "Color #0078D7");
+            Assert.True(Part<RadioButton>(window, "WindowsColor").IsChecked);
+
+            swatch.IsChecked = true;
+            Pump();
+
+            Assert.Equal(InstallSandbox.Blue, model.ChosenColor);
+            Assert.False(Part<RadioButton>(window, "WindowsColor").IsChecked);
+            Assert.True(((FrameworkElement)swatch.Template.FindName("Mark", swatch)).IsVisible);
+            var other = Swatch(window, "Color #E81123");
+            Assert.False(((FrameworkElement)other.Template.FindName("Mark", other)).IsVisible);
+
+            Part<RadioButton>(window, "WindowsColor").IsChecked = true;
+            Pump();
+
+            Assert.Null(model.ChosenColor);
+            Assert.False(swatch.IsChecked);
+            window.Close();
+        });
+
+        [Fact]
+        public void A_custom_color_is_picked_and_shown_as_selected() => Run(English, box =>
+        {
+            var model = Model(box);
+            var window = Show(model);
+            model.IsExpanded = true;
+            window.PickCustomColor = _ => new Rgb(1, 2, 3);
+            Pump();
+
+            Click(Part<Button>(window, "CustomColor"));
+
+            Assert.Equal(new Rgb(1, 2, 3), model.ChosenColor);
+            Assert.True(Part<FrameworkElement>(window, "CustomMark").IsVisible);
+            Assert.Contains("#010203", AutomationProperties.GetName(Part<Button>(window, "CustomColor")));
+            window.Close();
+        });
+
+        [Fact]
+        public void Text_on_any_accent_is_readable()
+        {
+            Assert.Equal(Colors.Black, SetupWindow.InkOn(Yellow));
+            Assert.Equal(Colors.White, SetupWindow.InkOn(new Rgb(0, 0x30, 0x80)));
+            for (var r = 0; r < 256; r += 15)
+            {
+                for (var g = 0; g < 256; g += 15)
+                {
+                    for (var b = 0; b < 256; b += 15)
+                    {
+                        var accent = Color.FromRgb((byte)r, (byte)g, (byte)b);
+                        var ink = SetupWindow.InkOn(new Rgb((byte)r, (byte)g, (byte)b));
+                        Assert.True(Contrast(accent, ink) >= 4.5, $"{accent} with {ink}");
+                    }
+                }
+            }
+        }
+
+        [Fact]
+        public void Light_preview_colors_its_taskbar_when_ticked() => Run(English, box =>
+        {
+            var model = Model(box);
+            var window = Show(model);
+            var light = Part<ModePreview>(window, "LightPreview");
+            var plain = light.TaskbarColor;
+
+            model.UseInLight = true;
+            Pump();
+
+            var shade = AccentShades.ShadeAt(AccentShades.PaletteFor(InstallSandbox.Red), 5);
+            Assert.NotEqual(plain, light.TaskbarColor);
+            Assert.Equal(Color.FromRgb(shade.R, shade.G, shade.B), light.TaskbarColor);
+            Assert.Equal("Light mode", Part<CheckBox>(window, "LightBox").Content);
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(English)]
+        [InlineData(Spanish)]
+        public void Small_screen_scrolls_and_keeps_notice_and_buttons_in_view(string culture) => Run(culture, box =>
+        {
+            var model = Model(box);
+            var window = Show(model, workAreaHeight: 500);
+            model.IsExpanded = true;
+            model.ShowDetails = true;
+            Pump();
+
+            Assert.True(window.ActualHeight <= 500);
+            var scroller = Part<ScrollViewer>(window, "Scroller");
+            Assert.True(scroller.ScrollableHeight > 0);
+            Assert.True(scroller.ViewportHeight >= 150, $"only {scroller.ViewportHeight} left to scroll in");
+            var root = (FrameworkElement)window.Content;
+            foreach (var name in new[] { "Notice", "Primary", "TryButton" })
+            {
+                var element = Part<FrameworkElement>(window, name);
+                var bottom = element.TranslatePoint(new Point(0, element.ActualHeight), root).Y;
+                Assert.True(element.IsVisible && bottom <= root.ActualHeight + 0.5, name + " is out of view");
+            }
+
+            window.Close();
+        });
+
+        [Fact]
+        public void The_details_link_shows_the_list_from_its_top_and_hides_it_again() => Run(English, box =>
+        {
+            var window = Show(Model(box), workAreaHeight: 500);
+            var details = Part<FrameworkElement>(window, "Details");
+            var scroller = Part<ScrollViewer>(window, "Scroller");
+            Assert.False(details.IsVisible);
+
+            Click(Part<Button>(window, "SeeDetails"));
+
+            Assert.True(details.IsVisible);
+            Assert.InRange(details.TranslatePoint(new Point(0, 0), scroller).Y, -1, 1);
+
+            Click(Part<Button>(window, "SeeDetails"));
+
+            Assert.False(details.IsVisible);
+            window.Close();
+        });
+
+        [Fact]
+        public void Theme_follows_windows_while_open() => Run(English, box =>
+        {
+            Dark(box, false);
+            var window = Show(Model(box));
+            Dark(box, true);
+
+            // To this window only, not a broadcast.
+            SendMessage(new WindowInteropHelper(window).Handle, 0x001A, IntPtr.Zero, "ImmersiveColorSet");
+            Pump();
+
+            Assert.Equal(Color.FromRgb(0x20, 0x20, 0x20), Background(window));
+            window.Close();
+        });
+
+        [Fact]
+        public void Closing_puts_back_what_was_tried() => Run(English, box =>
+        {
+            var before = box.Windows.Registry.Dump();
+            var window = Show(Model(box));
+            Click(Part<Button>(window, "TryButton"));
+            Assert.NotEqual(before, box.Windows.Registry.Dump());
+
+            window.Close();
+
+            Assert.Equal(before, box.Windows.Registry.Dump());
+        });
+
+        [Fact]
+        public void Saying_no_to_uninstall_changes_nothing() => Run(English, box =>
+        {
+            Install(box, InstallSandbox.Blue);
+            var window = Show(Model(box));
+            var asked = 0;
+            var started = 0;
+            window.ConfirmUninstall = () => { asked++; return false; };
+            window.StartUninstall = () => { started++; return true; };
+            Click(Part<Button>(window, "TryButton"));
+            var tried = box.Windows.Registry.Dump();
+
+            Click(Part<Button>(window, "Uninstall"));
+
+            Assert.Equal(1, asked);
+            Assert.Equal(0, started);
+            Assert.True(window.IsVisible);
+            Assert.Equal(tried, box.Windows.Registry.Dump());
+            window.Close();
+        });
+
+        [Fact]
+        public void Uninstall_puts_back_what_was_tried_then_hands_off_and_closes() => Run(English, box =>
+        {
+            Install(box, InstallSandbox.Blue);
+            var before = box.Windows.Registry.Dump();
+            var window = Show(Model(box));
+            IReadOnlyList<string>? atHandoff = null;
+            window.ConfirmUninstall = () => true;
+            window.StartUninstall = () =>
+            {
+                atHandoff = box.Windows.Registry.Dump();
+                return true;
+            };
+            Click(Part<Button>(window, "TryButton"));
+
+            Click(Part<Button>(window, "Uninstall"));
+
+            Assert.Equal(before, atHandoff);
+            Assert.False(window.IsVisible);
+        });
+
+        [Fact]
+        public void Window_stays_open_when_uninstall_cannot_start() => Run(English, box =>
+        {
+            Install(box, InstallSandbox.Blue);
+            var window = Show(Model(box));
+            window.ConfirmUninstall = () => true;
+
+            Click(Part<Button>(window, "Uninstall"));
+
+            Assert.True(window.IsVisible);
+            window.Close();
+        });
+
+        [Fact]
+        public void Open_settings_file_starts_notepad_by_full_path() => Run(English, box =>
+        {
+            Install(box, InstallSandbox.Blue);
+            var window = Show(Model(box));
+            ProcessStartInfo? started = null;
+            window.StartProgram = info => started = info;
+
+            Click(Part<Button>(window, "OpenSettings"));
+
+            Assert.Equal(
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe"),
+                started!.FileName);
+            Assert.Equal("\"" + box.Paths.SettingsPath + "\"", started.Arguments);
+            Assert.False(started.UseShellExecute);
+            window.Close();
+        });
+
+        [Fact]
+        public void A_settings_file_that_cannot_be_opened_is_reported() => Run(English, box =>
+        {
+            Install(box, InstallSandbox.Blue);
+            var window = Show(Model(box));
+            window.StartProgram = _ => throw new InvalidOperationException("No Notepad.");
+
+            Click(Part<Button>(window, "OpenSettings"));
+
+            Assert.Equal(Text.Get("error_window_failed"), Part<TextBlock>(window, "MessageText").Text);
+            Assert.Contains(box.Log.Errors, error => error.Contains("No Notepad."));
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(Key.D, Key.None, ModifierKeys.Control | ModifierKeys.Alt, HotKeyPress.Recorded, "Ctrl + Alt + D")]
+        [InlineData(Key.System, Key.K, ModifierKeys.Alt | ModifierKeys.Shift, HotKeyPress.Recorded, "Alt + Shift + K")]
+        [InlineData(Key.System, Key.F10, ModifierKeys.Control | ModifierKeys.Shift, HotKeyPress.Recorded, "Ctrl + Shift + F10")]
+        [InlineData(Key.Tab, Key.None, ModifierKeys.None, HotKeyPress.LeftAlone, null)]
+        [InlineData(Key.Tab, Key.None, ModifierKeys.Shift, HotKeyPress.LeftAlone, null)]
+        [InlineData(Key.Escape, Key.None, ModifierKeys.None, HotKeyPress.LeftAlone, null)]
+        [InlineData(Key.Enter, Key.None, ModifierKeys.None, HotKeyPress.LeftAlone, null)]
+        [InlineData(Key.System, Key.F4, ModifierKeys.Alt, HotKeyPress.LeftAlone, null)]
+        [InlineData(Key.LeftCtrl, Key.None, ModifierKeys.Control, HotKeyPress.LeftAlone, null)]
+        [InlineData(Key.System, Key.LeftAlt, ModifierKeys.Alt, HotKeyPress.LeftAlone, null)]
+        [InlineData(Key.D, Key.None, ModifierKeys.Control, HotKeyPress.Refused, null)]
+        [InlineData(Key.D, Key.None, ModifierKeys.None, HotKeyPress.Refused, null)]
+        [InlineData(Key.F12, Key.None, ModifierKeys.Control | ModifierKeys.Alt, HotKeyPress.Refused, null)]
+        [InlineData(Key.D, Key.None, ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows, HotKeyPress.Refused, null)]
+        public void Key_presses_become_shortcut_keys_only_when_allowed(
+            Key key, Key systemKey, ModifierKeys modifiers, HotKeyPress expected, string? display)
+        {
+            var result = HotKeyBox.Read(key == Key.System ? systemKey : key, modifiers, out var recorded);
+
+            Assert.Equal(expected, result);
+            Assert.Equal(display, recorded?.Display);
+        }
+
+        [Fact]
+        public void A_recorded_key_reaches_the_model_and_a_refused_one_shows_a_hint() => Run(English, box =>
+        {
+            var model = Model(box);
+            var window = Show(model);
+            model.IsExpanded = true;
+            Pump();
+            var keys = Part<HotKeyBox>(window, "Keys");
+            var hint = Part<TextBlock>(window, "KeyHint");
+
+            keys.Press(Key.J, ModifierKeys.Control);
+            Pump();
+            Assert.True(hint.IsVisible);
+            Assert.Equal("Ctrl + Alt + D", model.HotKeyText);
+
+            keys.Press(Key.J, ModifierKeys.Control | ModifierKeys.Alt);
+            Pump();
+            Assert.False(hint.IsVisible);
+            Assert.Equal("Ctrl + Alt + J", model.HotKeyText);
+            Assert.Equal("Ctrl + Alt + J", keys.Content);
+            window.Close();
+        });
+
+        private static Color Background(SetupWindow window) =>
+            ((SolidColorBrush)((Panel)window.Content).Background).Color;
+
+        private static RadioButton Swatch(SetupWindow window, string name) =>
+            Descendants<RadioButton>(window).Single(b => AutomationProperties.GetName(b) == name);
+
+        private static void Click(Button button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pump();
+        }
+
+        private static void AssertDirectlyAboveTheButtons(SetupWindow window)
+        {
+            var footer = Part<Panel>(window, "Footer");
+            var notice = Part<FrameworkElement>(window, "Notice");
+            var buttons = Part<FrameworkElement>(window, "Buttons");
+            Assert.Equal(footer.Children.IndexOf(notice) + 1, footer.Children.IndexOf(buttons));
+        }
+
+        private static double Contrast(Color first, Color second)
+        {
+            static double Channel(byte value)
+            {
+                var c = value / 255.0;
+                return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            }
+
+            static double Luminance(Color c) =>
+                (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
+
+            var one = Luminance(first);
+            var two = Luminance(second);
+            return (Math.Max(one, two) + 0.05) / (Math.Min(one, two) + 0.05);
+        }
+
+        private static IEnumerable<string> TranslationIds()
+        {
+            using var stream = typeof(Text).Assembly.GetManifestResourceStream(
+                "LightDarkToggle_String_ID_Translations.yaml");
+            using var reader = new StreamReader(stream);
+            return StringTable.Parse(reader.ReadToEnd()).Ids.ToList();
+        }
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);
+    }
+}
