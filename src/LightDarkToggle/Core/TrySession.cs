@@ -2,6 +2,8 @@
 // Copyright © 2026 SIL Global
 // SPDX-License-Identifier: MIT
 
+using System.Linq;
+
 namespace LightDarkToggle.Core
 {
     /// <summary>"Try it": switches the real theme and can put everything back as it was.</summary>
@@ -31,6 +33,14 @@ namespace LightDarkToggle.Core
             try
             {
                 theme.SetDark(dark);
+                if (settings.AccentColor == null)
+                {
+                    // Undo any tried color first, so a color chosen in Windows is what gets judged.
+                    theme.Restore(start.Theme, ThemeKeys.Prevalence.Concat(ThemeKeys.Colors));
+                    store.LastWrittenAccent = start.LastWrittenAccent;
+                    applier.RestoreOriginalAccent();
+                }
+
                 applier.Apply(settings, dark);
             }
             finally
