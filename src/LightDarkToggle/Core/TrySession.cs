@@ -95,11 +95,17 @@ namespace LightDarkToggle.Core
                 return;
             }
 
-            var values = ChangedInWindows(start) ? ThemeKeys.Mode.Concat(ThemeKeys.Prevalence) : ThemeKeys.All;
-            theme.Restore(start.Theme, values);
-            PutBackRecord(start);
-            start = null;
-            theme.Announce();
+            try
+            {
+                var values = ChangedInWindows(start) ? ThemeKeys.Mode.Concat(ThemeKeys.Prevalence) : ThemeKeys.All;
+                theme.Restore(start.Theme, values);
+                PutBackRecord(start);
+                start = null;
+            }
+            finally
+            {
+                theme.Announce();
+            }
         }
 
         // The accent is no longer the one the last try left, so someone picked it in Windows.

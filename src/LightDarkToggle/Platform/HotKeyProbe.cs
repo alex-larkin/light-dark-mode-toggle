@@ -24,6 +24,8 @@ namespace LightDarkToggle.Platform
         // Far deeper than real menus go; it only stops a folder link that points back up.
         private const int DeepestFolder = 8;
 
+        private const uint NameSurrogate = 0x20000000; // the bit IsReparseTagNameSurrogate tests
+
         private const uint AltModifier = 0x1; // MOD_ALT
         private const uint CtrlModifier = 0x2; // MOD_CONTROL
         private const uint ShiftModifier = 0x4; // MOD_SHIFT
@@ -44,6 +46,12 @@ namespace LightDarkToggle.Platform
             : this(folders, InstalledLayouts, Translate)
         {
         }
+
+        /// <summary>
+        /// Whether a reparse point leads somewhere else, as a junction or a symbolic link does. Others, such
+        /// as OneDrive folders, are folders in their own right.
+        /// </summary>
+        public static bool IsLink(uint reparseTag) => (reparseTag & NameSurrogate) != 0;
 
         /// <summary>For tests, which must not depend on the keyboards of the PC they run on.</summary>
         public HotKeyProbe(IEnumerable<string> folders, Func<IntPtr[]> layouts, KeyTranslator translate)
@@ -140,13 +148,27 @@ namespace LightDarkToggle.Platform
                 yield break;
             }
 
-            foreach (var child in List(() => Directory.GetDirectories(folder)))
+            // A link could lead to a very large folder, so that the search looks like a hang.
+            foreach (var child in List(() => Directory.GetDirectories(folder)).Where(child => !IsLinkedFolder(child)))
             {
                 foreach (var file in ShortcutsIn(child, depth + 1))
                 {
                     yield return file;
                 }
             }
+        }
+
+        // The tag of a reparse point is only given when the folder's parent is asked about it.
+        private static bool IsLinkedFolder(string folder)
+        {
+            var search = FindFirstFile(folder, out var found);
+            if (search == new IntPtr(-1)) // INVALID_HANDLE_VALUE
+            {
+                return false;
+            }
+
+            FindClose(search);
+            return (found.Attributes & (uint)FileAttributes.ReparsePoint) != 0 && IsLink(found.ReparseTag);
         }
 
         private static string[] List(Func<string[]> list)
@@ -174,6 +196,31 @@ namespace LightDarkToggle.Platform
             return ToUnicodeEx(
                 (uint)virtualKey, scanCode, keyState, buffer, buffer.Length, KeepKeyboardState, layout);
         }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct FindData // WIN32_FIND_DATAW
+        {
+            public uint Attributes;
+            public System.Runtime.InteropServices.ComTypes.FILETIME Created;
+            public System.Runtime.InteropServices.ComTypes.FILETIME Accessed;
+            public System.Runtime.InteropServices.ComTypes.FILETIME Written;
+            public uint SizeHigh;
+            public uint SizeLow;
+            public uint ReparseTag;
+            public uint Reserved;
+
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+            public string Name;
+
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)]
+            public string ShortName;
+        }
+
+        [DllImport("kernel32.dll", EntryPoint = "FindFirstFileW", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindFirstFile(string path, out FindData found);
+
+        [DllImport("kernel32.dll")]
+        private static extern bool FindClose(IntPtr search);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint virtualKey);

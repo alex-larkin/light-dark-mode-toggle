@@ -171,6 +171,8 @@ namespace LightDarkToggle.Tests
 
                 Assert.Contains("LightDarkToggle", loaded);
                 Assert.DoesNotContain("PresentationFramework", loaded);
+                Assert.DoesNotContain("PresentationCore", loaded);
+                Assert.DoesNotContain("WindowsBase", loaded);
             }
             finally
             {

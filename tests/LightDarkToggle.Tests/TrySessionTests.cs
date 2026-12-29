@@ -163,6 +163,28 @@ namespace LightDarkToggle.Tests
         }
 
         [Fact]
+        public void A_cancel_that_fails_partway_is_still_announced_and_can_be_run_again()
+        {
+            var before = windows.Registry.Dump();
+            session.Toggle(Chosen);
+            var announced = windows.Broadcaster.Count;
+            windows.Registry.Writing = (key, name) =>
+            {
+                if (name == "AccentPalette")
+                {
+                    throw new System.IO.IOException("Fake failure");
+                }
+            };
+
+            Assert.Throws<System.IO.IOException>(() => session.Cancel());
+
+            Assert.Equal(announced + 1, windows.Broadcaster.Count);
+            windows.Registry.Writing = null;
+            session.Cancel();
+            Assert.Equal(before, windows.Registry.Dump());
+        }
+
+        [Fact]
         public void Restoring_colors_keeps_the_mode_and_the_trial()
         {
             Install();

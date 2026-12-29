@@ -69,6 +69,13 @@ namespace LightDarkToggle.Platform
             return hotKey;
         });
 
+        /// <summary>
+        /// Whether an exception from the shell means only that this one file cannot be read. An odd .lnk can
+        /// give "invalid argument".
+        /// </summary>
+        public static bool IsUnreadable(Exception e) =>
+            e is COMException || e is IOException || e is UnauthorizedAccessException || e is ArgumentException;
+
         // The default of T if the file cannot be read.
         private static T? Load<T>(string path, Func<IShellLinkW, T> read)
         {
@@ -78,7 +85,7 @@ namespace LightDarkToggle.Platform
                 ((IPersistFile)link).Load(path, ReadDenyNone);
                 return read(link);
             }
-            catch (Exception e) when (e is COMException || e is IOException || e is UnauthorizedAccessException)
+            catch (Exception e) when (IsUnreadable(e))
             {
                 return default;
             }

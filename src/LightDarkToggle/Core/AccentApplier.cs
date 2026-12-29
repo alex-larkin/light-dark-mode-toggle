@@ -28,10 +28,9 @@ namespace LightDarkToggle.Core
                 return;
             }
 
-            theme.TurnOffAutoColorization();
-
-            // Recorded before writing, so a failure halfway can still be undone.
+            // Recorded before anything changes, so a failure halfway can still be undone.
             store.LastWrittenAccent = color;
+            theme.TurnOffAutoColorization();
             if (theme.Accent == color && theme.MenuAccent == color && theme.HasPalette)
             {
                 theme.WriteAccentKeepingShades(color);

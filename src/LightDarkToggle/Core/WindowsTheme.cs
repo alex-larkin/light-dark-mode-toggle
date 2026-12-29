@@ -63,19 +63,20 @@ namespace LightDarkToggle.Core
         public void WriteAccent(Rgb color)
         {
             // AccentColor goes first: it is how a later restore recognizes the app's own color.
-            WriteAccentKeepingShades(color);
+            WriteTitleBarAccent(color);
             var palette = AccentShades.PaletteFor(color);
             Write(ThemeKeys.AccentPalette, new RegistryEntry(palette, RegistryValueKind.Binary));
             Write(ThemeKeys.StartColorMenu, RegistryEntry.DWord(AccentShades.ShadeAt(palette, StartShade).ToAbgr()));
+
+            // Last: while it differs, the palette is written again on the next try.
+            WriteMenuAccent(color);
         }
 
         /// <summary>Writes the color but leaves the palette and the Start color as Windows made them.</summary>
         public void WriteAccentKeepingShades(Rgb color)
         {
-            var entry = RegistryEntry.DWord(color.ToAbgr());
-            Write(ThemeKeys.AccentColor, entry);
-            Write(ThemeKeys.AccentColorInactive, entry);
-            Write(ThemeKeys.AccentColorMenu, entry);
+            WriteTitleBarAccent(color);
+            WriteMenuAccent(color);
         }
 
         /// <summary>Stops Windows from replacing the accent with one from the wallpaper.</summary>
@@ -114,6 +115,16 @@ namespace LightDarkToggle.Core
         }
 
         public void Announce() => broadcaster.ThemeChanged();
+
+        private void WriteTitleBarAccent(Rgb color)
+        {
+            var entry = RegistryEntry.DWord(color.ToAbgr());
+            Write(ThemeKeys.AccentColor, entry);
+            Write(ThemeKeys.AccentColorInactive, entry);
+        }
+
+        private void WriteMenuAccent(Rgb color) =>
+            Write(ThemeKeys.AccentColorMenu, RegistryEntry.DWord(color.ToAbgr()));
 
         private RegistryEntry? Read(ThemeValue value) => registry.Get(value.Key, value.Name);
 

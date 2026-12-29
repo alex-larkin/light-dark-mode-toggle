@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using LightDarkToggle.Core;
 using LightDarkToggle.Platform;
@@ -65,6 +66,59 @@ namespace LightDarkToggle.Tests
             Assert.Null(new ShellShortcuts().Read(Path.Combine(folder, "missing.lnk")));
             Assert.Null(new ShellShortcuts().Read(broken));
         }));
+
+        // No file has been found that makes the shell say this here, so only the filter is tested.
+        [Fact]
+        public void An_invalid_argument_from_the_shell_means_only_that_the_file_cannot_be_read()
+        {
+            Assert.True(ShellShortcuts.IsUnreadable(new ArgumentException()));
+            Assert.False(ShellShortcuts.IsUnreadable(new InvalidOperationException()));
+        }
+
+        [Theory]
+        [InlineData(0xA0000003, true)]  // junction
+        [InlineData(0xA000000C, true)]  // symbolic link
+        [InlineData(0x9000001A, false)] // OneDrive
+        [InlineData(0x9000701A, false)] // OneDrive
+        public void Only_reparse_points_that_lead_elsewhere_are_links(uint tag, bool link) =>
+            Assert.Equal(link, HotKeyProbe.IsLink(tag));
+
+        [Fact]
+        public void The_key_search_does_not_follow_a_junction() => InTemporaryFolder(folder => OnStaThread(() =>
+        {
+            var searched = Path.Combine(folder, "searched");
+            var elsewhere = Path.Combine(folder, "elsewhere");
+            Directory.CreateDirectory(searched);
+            Directory.CreateDirectory(elsewhere);
+            Save(Path.Combine(elsewhere, "Far away.lnk"), HotKey.Default);
+            var junction = Path.Combine(searched, "junction");
+            MakeJunction(junction, elsewhere);
+            try
+            {
+                Assert.True(File.Exists(Path.Combine(junction, "Far away.lnk")), "no junction was made");
+
+                Assert.Null(new HotKeyProbe(new[] { searched }).ShortcutUsing(HotKey.Default, Nothing));
+            }
+            finally
+            {
+                // The link only, before the temporary folder is deleted.
+                Directory.Delete(junction);
+            }
+        }));
+
+        // A junction, unlike a symbolic link, needs no special rights.
+        private static void MakeJunction(string link, string target)
+        {
+            var start = new ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c mklink /J \"{link}\" \"{target}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var process = Process.Start(start)!;
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
 
         [Fact]
         public void Finds_the_shortcut_using_the_keys_in_any_subfolder() => InTemporaryFolder(folder => OnStaThread(() =>

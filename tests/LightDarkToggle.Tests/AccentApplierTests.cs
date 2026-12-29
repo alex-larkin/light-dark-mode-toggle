@@ -76,6 +76,42 @@ namespace LightDarkToggle.Tests
         }
 
         [Fact]
+        public void A_palette_that_failed_is_written_on_the_next_try()
+        {
+            var failed = false;
+            windows.Registry.Writing = (key, name) =>
+            {
+                if (!failed && name == "AccentPalette")
+                {
+                    failed = true;
+                    throw new System.IO.IOException("Fake failure");
+                }
+            };
+            Assert.Throws<System.IO.IOException>(() => windows.Applier.Apply(Chosen(BlueColor), dark: true));
+
+            windows.Applier.Apply(Chosen(BlueColor), dark: true);
+
+            Assert.Equal(AccentShades.PaletteFor(BlueColor), windows.Registry.Value(Accent, "AccentPalette"));
+            Assert.Equal(Blue, windows.Registry.Value(Accent, "AccentColorMenu"));
+        }
+
+        [Fact]
+        public void The_color_is_recorded_before_anything_about_it_changes()
+        {
+            windows.Registry.Writing = (key, name) =>
+            {
+                if (name == "AutoColorization")
+                {
+                    throw new System.IO.IOException("Fake failure");
+                }
+            };
+
+            Assert.Throws<System.IO.IOException>(() => windows.Applier.Apply(Chosen(BlueColor), dark: true));
+
+            Assert.Equal(BlueColor, windows.Store.LastWrittenAccent);
+        }
+
+        [Fact]
         public void Backs_up_before_first_change()
         {
             var before = windows.Registry.Dump();
