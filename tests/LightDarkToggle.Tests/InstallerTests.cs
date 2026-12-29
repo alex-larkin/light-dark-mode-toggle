@@ -343,7 +343,10 @@ namespace LightDarkToggle.Tests
         {
             var before = box.Disk();
             Old(box);
-            foreach (var name in new[] { "log.txt", "guide-eng.pdf", "guide-spa.pdf" })
+            foreach (var name in new[]
+            {
+                "log.txt", "guide-eng.pdf", "guide-spa.pdf", "guide-eng.pdf.tmp", "guide-spa.pdf.tmp",
+            })
             {
                 File.WriteAllText(Path.Combine(box.Paths.DataFolder, name), "ours");
             }

@@ -23,9 +23,9 @@ namespace LightDarkToggle.UI
 
         public static BitmapSource Render(Rgb accent, int size)
         {
-            var design = size == 16 ? SmallDesign(16, disk: 3, rayStart: 4, rayEnd: 6, diagonal: 4)
-                : size == 20 ? SmallDesign(20, disk: 3.5, rayStart: 5, rayEnd: 7, diagonal: 4)
-                : size == 24 ? SmallDesign(24, disk: 4.5, rayStart: 6, rayEnd: 9, diagonal: 5)
+            var design = size == 16 ? SmallDesign(16, disk: 3, rayStart: 4, rayEnd: 6, cutRayEnd: 5, diagonal: 4)
+                : size == 20 ? SmallDesign(20, disk: 3.5, rayStart: 5, rayEnd: 7, cutRayEnd: 7, diagonal: 4)
+                : size == 24 ? SmallDesign(24, disk: 4.5, rayStart: 6, rayEnd: 9, cutRayEnd: 9, diagonal: 5)
                 : LargeDesign();
             var accentBrush = new SolidColorBrush(Color.FromRgb(accent.R, accent.G, accent.B));
             var visual = new DrawingVisual();
@@ -126,14 +126,18 @@ namespace LightDarkToggle.UI
 
         // Below 32 pixels the scaled-down design turns to mush, so these sizes are drawn in whole pixels:
         // a 1 pixel border and ring, a bigger sun, and straight rays that are 2 pixels wide. The two rays
-        // that would lie on the diagonal are left out, which leaves three on each side of it.
-        private static Design SmallDesign(int size, double disk, double rayStart, double rayEnd, double diagonal)
+        // that would lie on the diagonal are left out, which leaves three on each side of it. The bottom and
+        // left rays, which are cut out of the accent area, end at cutRayEnd, so that they stay inside it.
+        private static Design SmallDesign(
+            int size, double disk, double rayStart, double rayEnd, double cutRayEnd, double diagonal)
         {
             var center = size / 2.0;
             Geometry sun = new EllipseGeometry(new Point(center, center), disk, disk);
+            // Turned from the top one: top, right, bottom, left.
             for (var i = 0; i < 4; i++)
             {
-                var ray = new RectangleGeometry(new Rect(center - 1, center - rayEnd, 2, rayEnd - rayStart))
+                var end = i < 2 ? rayEnd : cutRayEnd;
+                var ray = new RectangleGeometry(new Rect(center - 1, center - end, 2, end - rayStart))
                 {
                     Transform = new RotateTransform(90 * i, center, center),
                 };

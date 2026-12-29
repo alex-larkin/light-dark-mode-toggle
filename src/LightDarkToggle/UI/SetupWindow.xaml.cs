@@ -380,7 +380,8 @@ namespace LightDarkToggle.UI
         {
             var language = StringTable.LanguageFor(CultureInfo.CurrentUICulture);
             var opener = new GuideOpener(
-                model.GuideFolder, path => StartProgram(new ProcessStartInfo(path) { UseShellExecute = true }));
+                model.GuideFolder, path => StartProgram(new ProcessStartInfo(path) { UseShellExecute = true }),
+                model.Log);
             try
             {
                 opener.Open(language);

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using LightDarkToggle.Tests.Fakes;
 using LightDarkToggle.UI;
 using Xunit;
 using static LightDarkToggle.Tests.TestSupport;
@@ -84,6 +85,23 @@ namespace LightDarkToggle.Tests
 
             Assert.Equal(path, Assert.Single(opened));
             Assert.Equal("open in a viewer", File.ReadAllText(path));
+        });
+
+        [Fact]
+        public void A_failed_write_is_logged_and_leaves_the_older_copy_whole() => InTemporaryFolder(folder =>
+        {
+            var path = Path.Combine(folder, "guide-eng.pdf");
+            File.WriteAllText(path, "older copy");
+            // In the way of the temporary file the new copy is written to.
+            Directory.CreateDirectory(path + ".tmp");
+            var opened = new List<string>();
+            var log = new FakeLog();
+
+            new GuideOpener(folder, opened.Add, log).Open("eng");
+
+            Assert.Equal(path, Assert.Single(opened));
+            Assert.Equal("older copy", File.ReadAllText(path));
+            Assert.Single(log.Errors);
         });
 
         [Fact]

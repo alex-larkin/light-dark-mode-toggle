@@ -116,6 +116,8 @@ namespace LightDarkToggle.UI
 
         public string SettingsPath => paths.SettingsPath;
 
+        public ILog Log => log;
+
         /// <summary>Before installing, the temporary folder, so that nothing is added to the user's folders.</summary>
         public string GuideFolder => isInstalled ? paths.DataFolder : paths.TemporaryFolder;
 

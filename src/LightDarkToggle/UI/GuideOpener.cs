@@ -4,6 +4,7 @@
 
 using System;
 using System.IO;
+using LightDarkToggle.Core;
 
 namespace LightDarkToggle.UI
 {
@@ -15,12 +16,14 @@ namespace LightDarkToggle.UI
     {
         private readonly string folder;
         private readonly Action<string> open;
+        private readonly ILog? log;
 
         /// <param name="open">Opens a file in the app Windows uses for it.</param>
-        public GuideOpener(string folder, Action<string> open)
+        public GuideOpener(string folder, Action<string> open, ILog? log = null)
         {
             this.folder = folder;
             this.open = open;
+            this.log = log;
         }
 
         /// <summary>Where the guide for a language goes. Spanish has its own; the rest get English.</summary>
@@ -28,7 +31,7 @@ namespace LightDarkToggle.UI
 
         /// <summary>
         /// Throws if there is no copy to open, or if opening fails. A copy that cannot be replaced, as when
-        /// a viewer holds it, is opened as it is.
+        /// a viewer holds it, is opened as it is, and the failure is logged.
         /// </summary>
         public void Open(string language)
         {
@@ -39,6 +42,7 @@ namespace LightDarkToggle.UI
             }
             catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && File.Exists(path))
             {
+                log?.Error("Could not write the guide, so the copy already there is opened.", e);
             }
 
             open(path);
@@ -50,10 +54,9 @@ namespace LightDarkToggle.UI
         {
             using var stream = typeof(GuideOpener).Assembly.GetManifestResourceStream(name)
                 ?? throw new FileNotFoundException("The embedded guide is missing.", name);
-            using var copy = new MemoryStream();
-            stream.CopyTo(copy);
             Directory.CreateDirectory(folder);
-            File.WriteAllBytes(path, copy.ToArray());
+            // In one step, so that a failed write never leaves a damaged PDF to be opened.
+            FileSwap.Replace(path, stream.CopyTo);
         }
     }
 }

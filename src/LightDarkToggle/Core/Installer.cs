@@ -196,6 +196,7 @@ namespace LightDarkToggle.Core
             foreach (var guide in Guides)
             {
                 Delete(Path.Combine(paths.DataFolder, guide));
+                Delete(Path.Combine(paths.DataFolder, guide + ".tmp"));
             }
 
             BestEffort("remove " + paths.ExePath, DeleteExe);

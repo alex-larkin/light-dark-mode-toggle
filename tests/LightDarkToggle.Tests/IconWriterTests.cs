@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -60,6 +61,29 @@ namespace LightDarkToggle.Tests
             Assert.Equal(AccentPixel, At(center + 1, center + rayStart)); // beside it
             Assert.Equal(0, At(center - diagonal, center + diagonal).A); // bottom left ray, cut out
         });
+
+        // At 16 pixels the accent area runs from pixel 2 to pixel 13. The bottom and left rays stop short of
+        // its edge, so that they do not open into the ring.
+        [Fact]
+        public void The_cut_out_rays_stay_inside_the_area_at_16_pixels() => OnStaThread(() =>
+        {
+            var image = IconWriter.Render(Accent, 16);
+            Color At(int column, int row) => PixelAt(image, (column + 0.5) * 100 / 16, (row + 0.5) * 100 / 16);
+
+            Assert.Equal(0, At(8, 12).A); // the bottom ray
+            Assert.Equal(AccentPixel, At(8, 13));
+            Assert.Equal(0, At(3, 8).A); // the left ray
+            Assert.Equal(AccentPixel, At(2, 8));
+        });
+
+        [Fact]
+        public void The_exe_is_described_by_the_app_name()
+        {
+            var exe = typeof(IconWriter).Assembly.Location;
+
+            Assert.Equal("LightDarkToggle.exe", Path.GetFileName(exe));
+            Assert.Equal("Light Dark Toggle", FileVersionInfo.GetVersionInfo(exe).FileDescription);
+        }
 
         [Fact]
         public void Writes_an_icon_with_a_png_image_of_each_size() => InTemporaryFolder(folder => OnStaThread(() =>
