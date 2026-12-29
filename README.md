@@ -18,7 +18,7 @@ It is made for Windows 11. It has not been tested on Windows 10.
 
 ## Download and install
 
-1. Open the [releases page](https://github.com/alex-larkin/light-dark-toggle/releases). Under **Assets**, download **LightDarkToggle.exe**.
+1. Open the [releases page](https://github.com/alex-larkin/light-dark-mode-toggle/releases). Under **Assets**, download **LightDarkToggle.exe**. Your browser may hold the file back, saying it "isn't commonly downloaded", because the app is new and not signed. In Microsoft Edge, click the three dots (**...**) beside the download, then **Keep**, **Show more** and **Keep anyway**. Do this only if you trust the source. Other browsers have something similar.
 2. Double-click the downloaded file.
 3. Windows will probably warn you. See [the warning below](#the-windows-warning).
 4. A window opens. Press **Try it** to see the change, or **Customize...** to choose a color and shortcut keys.
@@ -26,7 +26,7 @@ It is made for Windows 11. It has not been tested on Windows 10.
 
 After installing, you can delete the downloaded file. The app keeps its own copy.
 
-**Try it** and **Install** change your Windows settings right away. If you press **Try it** and then close the window without installing, your mode and colors go back to how they were.
+**Try it** and **Install** change your Windows settings right away. If you press **Try it** and then close the window without installing, your mode and colors go back to how they were. A color you picked in Windows Settings in the meantime is kept.
 
 The **Troubleshooting and README** button opens a one-page guide as a PDF.
 
@@ -98,7 +98,9 @@ Uninstalling removes the app, its shortcuts, your choices, the icons, the log an
 - puts your original color back, **unless the color was changed in Windows Settings after the app last set it**. Then that color is left alone;
 - leaves Windows in the light or dark mode it is in now.
 
-Copies in your temporary folder (`%TEMP%`) can stay behind: a guide opened before installing, and a copy of the app that does the uninstalling. You can delete them.
+Some files stay in your temporary folder (`%TEMP%`): a guide opened before installing, and the copy of the app that did the uninstalling. That copy always stays. Its name is `LightDarkToggle-uninstall-` followed by letters and numbers, then `.exe`. You can delete these files.
+
+If the app is gone but **Installed apps** still lists it, run the downloaded file again, click **Install**, and then uninstall it.
 
 ## Editing the settings file
 
@@ -113,6 +115,7 @@ light_mode_use_accent: false
 - `accent_color`: a color such as `"#E81123"`, or `windows`.
 - `dark_mode_use_accent` and `light_mode_use_accent`: `true` or `false`.
 - All three lines must be there.
+- Changing the color to `windows` in this file leaves the current color in place. To get your original color back, click **Save** in the window.
 
 Save the file. The change applies the next time you switch. The icon changes color only when you click **Save** in the window.
 
@@ -135,12 +138,14 @@ Get-Content -LiteralPath "$HOME\Downloads\LightDarkToggle.exe.sha256"
 
 For the second line, also download **LightDarkToggle.exe.sha256** from the same release. The two long codes must match. Capital and small letters do not matter.
 
+A file you downloaded more than once may have a number in its name, such as `LightDarkToggle (1).exe`. In these commands, and in the one in the next section, use the name of the file you downloaded.
+
 ### Check where it was built
 
 Each release has an **attestation**: GitHub's signed record that it built the file from this project's code. To check it, you need the [GitHub CLI](https://cli.github.com/). Sign in with `gh auth login` if asked. Then run:
 
 ```powershell
-gh attestation verify "$HOME\Downloads\LightDarkToggle.exe" --repo alex-larkin/light-dark-toggle
+gh attestation verify "$HOME\Downloads\LightDarkToggle.exe" --repo alex-larkin/light-dark-mode-toggle
 ```
 
 These checks show where the file came from. They do not show that the code is harmless.
@@ -150,7 +155,7 @@ These checks show where the file came from. They do not show that the code is ha
 Paste this into an AI assistant that can read web pages:
 
 ```text
-Please review the source code at https://github.com/alex-larkin/light-dark-toggle
+Please review the source code at https://github.com/alex-larkin/light-dark-mode-toggle
 before I run its program on my Windows PC. It is a small app that switches light
 and dark mode. Check what it changes in the registry and in my files, whether it
 uses the network, whether it starts other programs, how it uninstalls, and
@@ -184,11 +189,12 @@ $run.ExitCode
 
 - a newer version is already installed;
 - the settings file has a mistake;
-- there are no installed shortcut keys to keep, and another shortcut already uses Ctrl + Alt + D. (It does not check for keys held by a running program.)
+- the app is busy or still open;
+- there are no shortcut keys from before to keep, and another shortcut already uses Ctrl + Alt + D. (It does not check for keys held by a running program.)
 
-A first quiet install uses your Windows color and Ctrl + Alt + D. It replaces any settings file left from before. An update keeps your settings and keys.
+A first quiet install uses your Windows color and Ctrl + Alt + D. If a settings file or the app's Start menu shortcut is left from before, it keeps those settings or keys instead. An update keeps your settings and keys.
 
-**`--uninstall --quiet` returns `0` as soon as its temporary copy has started.** A script cannot see a failure after that; look in `%LocalAppData%\LightDarkToggle\log.txt`. The temporary copy can stay in `%TEMP%`.
+**`--uninstall --quiet` returns `0` as soon as its temporary copy has started.** A script cannot see a failure after that; look in `%LocalAppData%\LightDarkToggle\log.txt`. The temporary copy (`LightDarkToggle-uninstall-*.exe`) always stays in `%TEMP%`. You can delete it.
 
 ## Adding a language
 

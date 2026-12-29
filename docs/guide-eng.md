@@ -37,4 +37,4 @@ Open Windows **Settings > Apps > Installed apps**, find **Light Dark Toggle** an
 
 ## More help
 
-The full instructions are at <https://github.com/alex-larkin/light-dark-toggle>
+The full instructions are at <https://github.com/alex-larkin/light-dark-mode-toggle>

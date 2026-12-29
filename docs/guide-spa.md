@@ -37,4 +37,4 @@ Abra **Configuración > Aplicaciones > Aplicaciones instaladas** en Windows, bus
 
 ## Más ayuda
 
-Las instrucciones completas están en <https://github.com/alex-larkin/light-dark-toggle>
+Las instrucciones completas están en <https://github.com/alex-larkin/light-dark-mode-toggle>

@@ -18,7 +18,7 @@ Está hecho para Windows 11. No se ha probado en Windows 10.
 
 ## Descargar e instalar
 
-1. Abra la [página de versiones publicadas](https://github.com/alex-larkin/light-dark-toggle/releases) (la página está en inglés). Debajo de **Assets**, descargue **LightDarkToggle.exe**.
+1. Abra la [página de versiones publicadas](https://github.com/alex-larkin/light-dark-mode-toggle/releases) (la página está en inglés). Debajo de **Assets**, descargue **LightDarkToggle.exe**. Es posible que su navegador retenga el archivo y avise que no se descarga con frecuencia, porque la aplicación es nueva y no está firmada. En Microsoft Edge, haga clic en los tres puntos (**...**) junto a la descarga y elija la opción para conservar el archivo. Si vuelve a preguntar, haga clic en la opción para mostrar más y elija conservarlo de todos modos. Hágalo solo si confía en la fuente. Otros navegadores tienen algo parecido.
 2. Haga doble clic en el archivo descargado.
 3. Es probable que Windows le muestre una advertencia. Vea [la advertencia más abajo](#la-advertencia-de-windows).
 4. Se abre una ventana. Presione **Probar** para ver el cambio, o **Personalizar...** para elegir un color y las teclas.
@@ -26,7 +26,7 @@ Está hecho para Windows 11. No se ha probado en Windows 10.
 
 Después de instalar, puede borrar el archivo descargado. La aplicación guarda su propia copia.
 
-**Probar** e **Instalar** cambian de inmediato los ajustes de Windows. Si presiona **Probar** y luego cierra la ventana sin instalar, el modo y los colores vuelven a como estaban.
+**Probar** e **Instalar** cambian de inmediato los ajustes de Windows. Si presiona **Probar** y luego cierra la ventana sin instalar, el modo y los colores vuelven a como estaban. Si mientras tanto eligió un color en la Configuración de Windows, ese color se conserva.
 
 El botón **Solución de problemas y LÉAME** abre una guía de una página en PDF.
 
@@ -98,7 +98,9 @@ Al desinstalar se quitan la aplicación, sus accesos directos, sus opciones, los
 - vuelve su color original, **a menos que el color se haya cambiado en la Configuración de Windows después de que la aplicación lo puso por última vez**. En ese caso, ese color no se toca;
 - Windows se queda en el modo claro u oscuro en que está ahora.
 
-Pueden quedar copias en su carpeta temporal (`%TEMP%`): una guía abierta antes de instalar y una copia de la aplicación que hace la desinstalación. Puede borrarlas.
+Algunos archivos quedan en su carpeta temporal (`%TEMP%`): una guía abierta antes de instalar y la copia de la aplicación que hizo la desinstalación. Esa copia siempre queda. Su nombre es `LightDarkToggle-uninstall-`, seguido de letras y números, y termina en `.exe`. Puede borrar estos archivos.
+
+Si la aplicación ya no está pero **Aplicaciones instaladas** todavía la muestra, vuelva a ejecutar el archivo que descargó, haga clic en **Instalar** y luego desinstálela.
 
 ## Editar el archivo de ajustes
 
@@ -113,6 +115,7 @@ light_mode_use_accent: false
 - `accent_color`: un color como `"#E81123"`, o la palabra `windows` para conservar el color de Windows.
 - `dark_mode_use_accent` (modo oscuro) y `light_mode_use_accent` (modo claro): `true` (sí) o `false` (no).
 - Las tres líneas tienen que estar.
+- Si cambia el color a `windows` en este archivo, el color actual se queda como está. Para recuperar su color original, haga clic en **Guardar** en la ventana.
 
 Guarde el archivo. El cambio se aplica la próxima vez que cambie de modo. El icono cambia de color solo cuando hace clic en **Guardar** en la ventana.
 
@@ -135,12 +138,14 @@ Get-Content -LiteralPath "$HOME\Downloads\LightDarkToggle.exe.sha256"
 
 Para la segunda línea, descargue también **LightDarkToggle.exe.sha256** de la misma versión publicada. Los dos códigos largos deben coincidir. No importa si las letras están en mayúsculas o minúsculas.
 
+Un archivo que haya descargado más de una vez puede tener un número en el nombre, como `LightDarkToggle (1).exe`. En estos comandos, y en el de la sección siguiente, use el nombre del archivo que descargó.
+
 ### Comprobar dónde se construyó
 
 Cada versión publicada tiene una **atestación**: un registro firmado por GitHub que indica que GitHub construyó el archivo a partir del código de este proyecto. Para comprobarla necesita la [GitHub CLI](https://cli.github.com/), una herramienta de línea de comandos. Inicie sesión con `gh auth login` si se le pide. Luego ejecute:
 
 ```powershell
-gh attestation verify "$HOME\Downloads\LightDarkToggle.exe" --repo alex-larkin/light-dark-toggle
+gh attestation verify "$HOME\Downloads\LightDarkToggle.exe" --repo alex-larkin/light-dark-mode-toggle
 ```
 
 Estas comprobaciones muestran de dónde salió el archivo. No demuestran que el código sea inofensivo.
@@ -150,7 +155,7 @@ Estas comprobaciones muestran de dónde salió el archivo. No demuestran que el 
 Pegue esto en un asistente de IA que pueda leer páginas web:
 
 ```text
-Revise el código fuente en https://github.com/alex-larkin/light-dark-toggle
+Revise el código fuente en https://github.com/alex-larkin/light-dark-mode-toggle
 antes de que yo ejecute su programa en mi PC con Windows. Es una aplicación
 pequeña que cambia entre el modo claro y el modo oscuro. Compruebe qué cambia
 en el Registro y en mis archivos, si usa la red, si inicia otros programas, cómo
@@ -187,11 +192,12 @@ $run.ExitCode
 
 - ya está instalada una versión más reciente;
 - el archivo de ajustes tiene un error;
-- no hay teclas de atajo instaladas que conservar y otro acceso directo ya usa Ctrl + Alt + D. (No comprueba las teclas que haya tomado un programa en ejecución.)
+- la aplicación está ocupada o todavía abierta;
+- no hay teclas de atajo de antes que conservar y otro acceso directo ya usa Ctrl + Alt + D. (No comprueba las teclas que haya tomado un programa en ejecución.)
 
-Una primera instalación silenciosa usa su color de Windows y Ctrl + Alt + D. Reemplaza cualquier archivo de ajustes que haya quedado de antes. Una actualización conserva sus ajustes y teclas.
+Una primera instalación silenciosa usa su color de Windows y Ctrl + Alt + D. Si quedó de antes un archivo de ajustes o el acceso directo de la aplicación en el menú Inicio, conserva esos ajustes o teclas. Una actualización conserva sus ajustes y teclas.
 
-**`--uninstall --quiet` devuelve `0` en cuanto se inicia su copia temporal.** Un script no puede ver un fallo posterior; revise `%LocalAppData%\LightDarkToggle\log.txt`. La copia temporal puede quedar en `%TEMP%`.
+**`--uninstall --quiet` devuelve `0` en cuanto se inicia su copia temporal.** Un script no puede ver un fallo posterior; revise `%LocalAppData%\LightDarkToggle\log.txt`. La copia temporal (`LightDarkToggle-uninstall-*.exe`) siempre queda en `%TEMP%`. Puede borrarla.
 
 ## Agregar un idioma
 
