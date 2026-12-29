@@ -233,8 +233,12 @@ namespace LightDarkToggle.Core
             }
         }
 
-        // What Install, Save and Update share. sourceExe is null for a save.
+        // What Install, Save and Update share, with the undoing. sourceExe is null for a save.
         private void Put(
+            string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent) =>
+            theme.AsOneChange(() => Write(sourceExe, settings, hotKey, createDesktopIcon, restoreAccent));
+
+        private void Write(
             string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent)
         {
             var color = settings.AccentColor
@@ -416,8 +420,9 @@ namespace LightDarkToggle.Core
         private bool RestoreTheme()
         {
             // Tried twice. A failed restore keeps the backup, so that it can still be finished later.
-            var restored = BestEffort("restore the accent color", applier.RestoreOriginalAccent)
-                || BestEffort("restore the accent color on a second try", applier.RestoreOriginalAccent);
+            var restored = false;
+            theme.AsOneChange(() => restored = BestEffort("restore the accent color", applier.RestoreOriginalAccent)
+                || BestEffort("restore the accent color on a second try", applier.RestoreOriginalAccent));
             BestEffort("announce the theme", theme.Announce);
             if (restored)
             {

@@ -317,7 +317,9 @@ namespace LightDarkToggle.UI
         private Settings Choices() => new Settings(chosenColor, useInDark, useInLight);
 
         // Install, Save or Update, run in turn.
-        private void Apply()
+        private void Apply() => theme.AsOneChange(SetUp);
+
+        private void SetUp()
         {
             var tried = trial.IsActive;
             applying = true;
@@ -337,6 +339,9 @@ namespace LightDarkToggle.UI
                 {
                     installer.Save(Choices(), hotKey);
                 }
+
+                // Read here, while what was just written can still be told apart from what Windows shows.
+                ReadWindowsColor();
             }
             catch (Exception)
             {
@@ -363,19 +368,22 @@ namespace LightDarkToggle.UI
             Raise(nameof(PrimaryButtonId));
             Raise(nameof(GuideFolder));
             IsExpanded = true;
+            Raise(nameof(ShownColor));
+            SetNotice(Text.Get("message_ready", HotKeyText) + "\n\n" + Text.Get("label_how_to_uninstall"));
+            noticeIsReady = true;
+        }
 
+        // The install has happened by now, so a problem here must not be reported as its failure.
+        private void ReadWindowsColor()
+        {
             try
             {
                 windowsColor = WindowsColor();
-                Raise(nameof(ShownColor));
             }
             catch (Exception e)
             {
                 log.Error("Could not read the accent color.", e);
             }
-
-            SetNotice(Text.Get("message_ready", HotKeyText) + "\n\n" + Text.Get("label_how_to_uninstall"));
-            noticeIsReady = true;
         }
 
         // The accent there would be with the Windows color chosen. Read while nothing is being tried.

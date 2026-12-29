@@ -11,7 +11,10 @@ namespace LightDarkToggle.Core
     public static class ToggleCommand
     {
         /// <summary>Throws only if the mode itself cannot be changed; other problems are logged.</summary>
-        public static void Run(WindowsTheme theme, AccentApplier applier, string settingsPath, ILog log)
+        public static void Run(WindowsTheme theme, AccentApplier applier, string settingsPath, ILog log) =>
+            theme.AsOneChange(() => Switch(theme, applier, settingsPath, log));
+
+        private static void Switch(WindowsTheme theme, AccentApplier applier, string settingsPath, ILog log)
         {
             var dark = !theme.IsDark;
             theme.SetDark(dark);

@@ -14,6 +14,15 @@ namespace LightDarkToggle.Core
             Installer installer, IHotKeyProbe probe, InstallPaths paths, WindowsTheme theme, Version running,
             string sourceExe, ILog log)
         {
+            var ran = false;
+            theme.AsOneChange(() => ran = Put(installer, probe, paths, theme, running, sourceExe, log));
+            return ran;
+        }
+
+        private static bool Put(
+            Installer installer, IHotKeyProbe probe, InstallPaths paths, WindowsTheme theme, Version running,
+            string sourceExe, ILog log)
+        {
             var state = installer.State(running);
             if (state == InstallState.RunningIsOlder)
             {

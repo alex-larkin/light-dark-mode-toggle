@@ -2,6 +2,7 @@
 // Copyright © 2026 SIL Global
 // SPDX-License-Identifier: MIT
 
+using System;
 using LightDarkToggle.Core;
 using LightDarkToggle.Tests.Fakes;
 using Microsoft.Win32;
@@ -149,6 +150,61 @@ namespace LightDarkToggle.Tests
             var entry = windows.Registry.Get(Desktop, "AutoColorization")!;
             Assert.Equal(kind, entry.Kind);
             Assert.Equal(after, entry.Value);
+        }
+
+        [Fact]
+        public void Within_one_change_what_was_written_or_deleted_reads_as_it_was_left()
+        {
+            windows.WithRedAccent();
+            var withoutAccent = new FakeWindows().Theme.Capture();
+            windows.Registry.PutsOldAccentBack = true;
+
+            windows.Theme.AsOneChange(() =>
+            {
+                windows.Theme.WriteAccent(Blue0078D7);
+                Assert.Equal(Blue0078D7, windows.Theme.Accent);
+
+                // An operation inside another does not end it.
+                windows.Theme.AsOneChange(() => { });
+                Assert.Equal(Blue0078D7, windows.Theme.Accent);
+
+                windows.Theme.Restore(withoutAccent, new[] { ThemeKeys.AccentColor });
+                Assert.Null(windows.Theme.Accent);
+                Assert.Null(windows.Theme.Capture()[ThemeKeys.AccentColor]);
+            });
+        }
+
+        [Fact]
+        public void Between_changes_every_value_comes_from_the_registry()
+        {
+            windows.WithRedAccent();
+            windows.Theme.AsOneChange(() => windows.Theme.WriteAccent(Blue0078D7));
+            windows.DWord(Dwm, "AccentColor", Red);
+            Assert.Equal(Rgb.FromAbgr(unchecked((uint)Red)), windows.Theme.Accent);
+
+            // Also after a change that failed.
+            Assert.Throws<InvalidOperationException>(() => windows.Theme.AsOneChange(() =>
+            {
+                windows.Theme.WriteAccent(Blue0078D7);
+                throw new InvalidOperationException();
+            }));
+            windows.DWord(Dwm, "AccentColor", Red);
+            Assert.Equal(Rgb.FromAbgr(unchecked((uint)Red)), windows.Theme.Accent);
+        }
+
+        [Fact]
+        public void A_write_that_failed_is_not_remembered()
+        {
+            windows.WithRedAccent();
+
+            windows.Theme.AsOneChange(() =>
+            {
+                windows.Registry.FailingKey = Dwm;
+                Assert.Throws<System.IO.IOException>(() => windows.Theme.WriteAccent(Blue0078D7));
+                windows.Registry.FailingKey = null;
+
+                Assert.Equal(Rgb.FromAbgr(unchecked((uint)Red)), windows.Theme.Accent);
+            });
         }
 
         private void ChangeEverything()

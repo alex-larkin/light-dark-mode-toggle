@@ -23,9 +23,26 @@ namespace LightDarkToggle.Tests.Fakes
         /// <summary>Runs before each write or delete.</summary>
         public Action<string, string>? Writing { get; set; }
 
+        /// <summary>
+        /// Acts like Windows 11, which puts the old accent back for a moment after the accent is written:
+        /// from then until <see cref="Settle"/>, reading it gives the value from before the write.
+        /// </summary>
+        public bool PutsOldAccentBack { get; set; }
+
+        private bool unsettled;
+        private RegistryEntry? old;
+
+        /// <summary>The moment is over, as it is by the time a person does something next.</summary>
+        public void Settle() => unsettled = false;
+
         public RegistryEntry? Get(string key, string name)
         {
             Check(key);
+            if (unsettled && IsAccent(key, name))
+            {
+                return old;
+            }
+
             return values.TryGetValue((key, name), out var entry) ? entry : null;
         }
 
@@ -46,6 +63,7 @@ namespace LightDarkToggle.Tests.Fakes
             }
 
             Writing?.Invoke(key, name);
+            Unsettle(key, name);
             values[(key, name)] = entry;
         }
 
@@ -53,6 +71,7 @@ namespace LightDarkToggle.Tests.Fakes
         {
             Check(key);
             Writing?.Invoke(key, name);
+            Unsettle(key, name);
             values.Remove((key, name));
         }
 
@@ -75,6 +94,17 @@ namespace LightDarkToggle.Tests.Fakes
 
         private static string Show(object value) =>
             value is byte[] bytes ? BitConverter.ToString(bytes) : value.ToString()!;
+
+        private static bool IsAccent(string key, string name) => key == FakeWindows.Dwm && name == "AccentColor";
+
+        private void Unsettle(string key, string name)
+        {
+            if (PutsOldAccentBack && IsAccent(key, name))
+            {
+                old = values.TryGetValue((key, name), out var before) ? before : null;
+                unsettled = true;
+            }
+        }
 
         private void Check(string key)
         {

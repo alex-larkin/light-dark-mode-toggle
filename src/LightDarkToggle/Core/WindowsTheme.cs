@@ -2,6 +2,7 @@
 // Copyright © 2026 SIL Global
 // SPDX-License-Identifier: MIT
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Win32;
@@ -11,6 +12,10 @@ namespace LightDarkToggle.Core
     /// <summary>
     /// The Windows light or dark mode and accent color. The methods that change something only write
     /// values; call <see cref="Announce"/> once, after all of them.
+    /// <para>
+    /// Shortly after theme values are written, Windows can put an old accent back for a few milliseconds.
+    /// So whatever writes the theme and may read it again does both inside one <see cref="AsOneChange"/>.
+    /// </para>
     /// </summary>
     public sealed class WindowsTheme
     {
@@ -21,6 +26,9 @@ namespace LightDarkToggle.Core
 
         private readonly IRegistry registry;
         private readonly IBroadcaster broadcaster;
+
+        // What the change in progress has written, with null for a deleted value; null between changes.
+        private Dictionary<ThemeValue, RegistryEntry?>? written;
 
         public WindowsTheme(IRegistry registry, IBroadcaster broadcaster)
         {
@@ -42,6 +50,30 @@ namespace LightDarkToggle.Core
 
         /// <summary>Whether title bars, or Start and the taskbar, show the accent.</summary>
         public bool AccentShown => ThemeKeys.Prevalence.Any(value => Number(value) == 1);
+
+        /// <summary>
+        /// Runs one operation on the theme. Within it, a value written or deleted here reads as it was
+        /// left, not as the registry has it at that moment. Every other value, and every read between
+        /// operations, comes from the registry. An operation inside another is part of it.
+        /// </summary>
+        public void AsOneChange(Action change)
+        {
+            if (written != null)
+            {
+                change();
+                return;
+            }
+
+            written = new Dictionary<ThemeValue, RegistryEntry?>();
+            try
+            {
+                change();
+            }
+            finally
+            {
+                written = null;
+            }
+        }
 
         public void SetDark(bool dark)
         {
@@ -105,7 +137,7 @@ namespace LightDarkToggle.Core
                 var entry = snapshot[value];
                 if (entry == null)
                 {
-                    registry.DeleteValue(value.Key, value.Name);
+                    Delete(value);
                 }
                 else
                 {
@@ -126,9 +158,27 @@ namespace LightDarkToggle.Core
         private void WriteMenuAccent(Rgb color) =>
             Write(ThemeKeys.AccentColorMenu, RegistryEntry.DWord(color.ToAbgr()));
 
-        private RegistryEntry? Read(ThemeValue value) => registry.Get(value.Key, value.Name);
+        private RegistryEntry? Read(ThemeValue value) =>
+            written != null && written.TryGetValue(value, out var entry) ? entry : registry.Get(value.Key, value.Name);
 
-        private void Write(ThemeValue value, RegistryEntry entry) => registry.Set(value.Key, value.Name, entry);
+        // Remembered only once it has succeeded.
+        private void Write(ThemeValue value, RegistryEntry entry)
+        {
+            registry.Set(value.Key, value.Name, entry);
+            if (written != null)
+            {
+                written[value] = entry;
+            }
+        }
+
+        private void Delete(ThemeValue value)
+        {
+            registry.DeleteValue(value.Key, value.Name);
+            if (written != null)
+            {
+                written[value] = null;
+            }
+        }
 
         private uint? Number(ThemeValue value) => Read(value)?.AsNumber();
 

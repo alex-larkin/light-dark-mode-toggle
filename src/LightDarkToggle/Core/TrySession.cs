@@ -25,7 +25,20 @@ namespace LightDarkToggle.Core
 
         public bool IsActive => start != null;
 
-        public void Toggle(Settings settings)
+        public void Toggle(Settings settings) => theme.AsOneChange(() => Switch(settings));
+
+        /// <summary>
+        /// Puts back the colors and where they show, but not the mode, and goes on trying. A color picked
+        /// in Windows since the last try is left alone. Not announced.
+        /// </summary>
+        public void RestoreColors() => theme.AsOneChange(PutBackColors);
+
+        /// <summary>Ends the trial and leaves everything as it is now.</summary>
+        public void Keep() => start = null;
+
+        public void Cancel() => theme.AsOneChange(PutBackEverything);
+
+        private void Switch(Settings settings)
         {
             if (start == null)
             {
@@ -43,7 +56,7 @@ namespace LightDarkToggle.Core
                 if (settings.AccentColor == null)
                 {
                     // Undo any tried color first, so a color chosen in Windows is what gets judged.
-                    RestoreColors();
+                    PutBackColors();
                     applier.RestoreOriginalAccent();
                 }
 
@@ -62,11 +75,7 @@ namespace LightDarkToggle.Core
             }
         }
 
-        /// <summary>
-        /// Puts back the colors and where they show, but not the mode, and goes on trying. A color picked
-        /// in Windows since the last try is left alone. Not announced.
-        /// </summary>
-        public void RestoreColors()
+        private void PutBackColors()
         {
             if (start == null)
             {
@@ -86,10 +95,7 @@ namespace LightDarkToggle.Core
             }
         }
 
-        /// <summary>Ends the trial and leaves everything as it is now.</summary>
-        public void Keep() => start = null;
-
-        public void Cancel()
+        private void PutBackEverything()
         {
             if (start == null)
             {
