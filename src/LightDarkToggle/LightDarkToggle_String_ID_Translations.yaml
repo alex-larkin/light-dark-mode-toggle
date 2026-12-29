@@ -14,3 +14,27 @@ strings:
     context: The path through Windows Settings; use the names Windows itself shows in that language.
     eng: "To uninstall: Windows Settings > Apps > Installed apps > Light Dark Toggle > Uninstall."
     spa: "Para desinstalar: Configuración de Windows > Aplicaciones > Aplicaciones instaladas > Light Dark Toggle > Desinstalar."
+  error_settings_color:
+    context: "A bad color in the settings file. {0} is the line number, {1} what the user typed. Do not translate the word windows."
+    eng: "Line {0}: \"{1}\" is not a color. Use # followed by six digits or letters from A to F, such as \"#E81123\", or the word windows."
+    spa: "Línea {0}: «{1}» no es un color. Use # seguido de seis cifras o letras de la A a la F, como «#E81123», o la palabra windows."
+  error_settings_boolean:
+    context: "A setting that must be true or false has something else. {0} is the line number, {1} what the user typed. Do not translate true or false."
+    eng: "Line {0}: \"{1}\" is not allowed here. Use true or false."
+    spa: "Línea {0}: aquí no se permite «{1}». Use true o false."
+  error_settings_syntax:
+    context: "A line of the settings file has no colon. {0} is the line number, {1} the line. Do not translate the example."
+    eng: "Line {0}: \"{1}\" is not a setting. Write the name, a colon and the value, such as \"dark_mode_use_accent: true\"."
+    spa: "Línea {0}: «{1}» no es un ajuste. Escriba el nombre, dos puntos y el valor, por ejemplo «dark_mode_use_accent: true»."
+  error_settings_unknown_key:
+    context: "A name the settings file does not have. {0} is the line number, {1} the name. Do not translate the setting names."
+    eng: "Line {0}: \"{1}\" is not the name of a setting. The names are accent_color, dark_mode_use_accent and light_mode_use_accent."
+    spa: "Línea {0}: «{1}» no es el nombre de ningún ajuste. Los nombres son accent_color, dark_mode_use_accent y light_mode_use_accent."
+  error_settings_duplicate_key:
+    context: "The same setting is on two lines. {0} is the number of the second line, {1} the setting name."
+    eng: "Line {0}: \"{1}\" appears more than once. Keep only one of those lines."
+    spa: "Línea {0}: «{1}» aparece más de una vez. Deje solo una de esas líneas."
+  error_settings_missing_key:
+    context: "A setting has no line in the settings file. {1} is the setting name. Do not translate the setting names or values."
+    eng: "The setting \"{1}\" is missing. Add a line with that name, a colon and a value: a color or windows for accent_color, and true or false for the others."
+    spa: "Falta el ajuste «{1}». Agregue una línea con ese nombre, dos puntos y un valor: un color o windows para accent_color, y true o false para los demás."
