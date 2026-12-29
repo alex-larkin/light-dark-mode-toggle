@@ -49,6 +49,7 @@ namespace LightDarkToggle.Core
                 TakeColorsAsTheyAreNow(start);
             }
 
+            start.Before = start.Written;
             var dark = !theme.IsDark;
             try
             {
@@ -56,7 +57,9 @@ namespace LightDarkToggle.Core
                 if (settings.AccentColor == null)
                 {
                     // Undo any tried color first, so a color chosen in Windows is what gets judged.
-                    PutBackColors();
+                    // Not PutBackColors: Before has moved on, so asking again could mistake the accent
+                    // Windows is still putting back for a picked one.
+                    PutBackStartColors(start);
                     applier.RestoreOriginalAccent();
                 }
 
@@ -90,9 +93,14 @@ namespace LightDarkToggle.Core
             }
             else
             {
-                theme.Restore(start.Theme, ThemeKeys.Prevalence.Concat(ThemeKeys.Colors));
-                store.LastWrittenAccent = start.LastWrittenAccent;
+                PutBackStartColors(start);
             }
+        }
+
+        private void PutBackStartColors(Start from)
+        {
+            theme.Restore(from.Theme, ThemeKeys.Prevalence.Concat(ThemeKeys.Colors));
+            store.LastWrittenAccent = from.LastWrittenAccent;
         }
 
         private void PutBackEverything()
@@ -117,9 +125,11 @@ namespace LightDarkToggle.Core
             }
         }
 
-        // The accent is no longer the one the last try left, so someone picked it in Windows, or the
-        // shortcut key wrote it.
-        private bool ChangedInWindows(Start from) => theme.Accent != from.Written;
+        // The accent is not one the last try left, so someone picked it in Windows, or the shortcut key
+        // wrote it. Just after a try, Windows can still give the accent from before it, so that one does
+        // not count either. The price: someone who picks exactly that color in Windows during a trial is
+        // taken not to have picked one.
+        private bool ChangedInWindows(Start from) => theme.Accent != from.Written && theme.Accent != from.Before;
 
         // The new colors become the ones to go back to. A backup made by this trial is from
         // before them, so it goes, and the next change saves a new one.
@@ -161,6 +171,7 @@ namespace LightDarkToggle.Core
             {
                 Theme = theme;
                 Written = accent;
+                Before = accent;
                 LastWrittenAccent = lastWrittenAccent;
                 HadBackup = hadBackup;
             }
@@ -169,6 +180,9 @@ namespace LightDarkToggle.Core
 
             /// <summary>The accent as the last try left it.</summary>
             public Rgb? Written { get; set; }
+
+            /// <summary>The accent from before the last try.</summary>
+            public Rgb? Before { get; set; }
 
             public Rgb? LastWrittenAccent { get; set; }
 

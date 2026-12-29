@@ -152,6 +152,77 @@ namespace LightDarkToggle.Tests
             AssertRed(box);
         });
 
+        // From here on, nothing settles between two actions, as after a double-click.
+        [Fact]
+        public void Quick_try_try_close() => Quick((box, model) =>
+        {
+            model.TryIt();
+            model.TryIt();
+            model.Closing();
+        });
+
+        [Fact]
+        public void Quick_try_try_try_close() => Quick((box, model) =>
+        {
+            model.TryIt();
+            model.TryIt();
+            model.TryIt();
+            model.Closing();
+        });
+
+        [Fact]
+        public void Quick_try_close() => Quick((box, model) =>
+        {
+            model.TryIt();
+            model.Closing();
+        });
+
+        [Fact]
+        public void Quick_try_another_color_close() => Quick((box, model) =>
+        {
+            model.TryIt();
+            model.PickColor(GreenColor);
+            model.TryIt();
+            model.Closing();
+        });
+
+        [Fact]
+        public void Quick_try_the_Windows_color_close() => Quick((box, model) =>
+        {
+            model.TryIt();
+            model.UseWindowsColor();
+            model.TryIt();
+
+            // Looked at before closing, which would put the colors back whatever this try had done.
+            box.Windows.Registry.Settle();
+            AssertRed(box);
+            Assert.Equal(FakeWindows.Red, box.Windows.Store.Load()?[ThemeKeys.AccentColorMenu]?.Value);
+            model.Closing();
+        });
+
+        // Uninstalling is another process, started long after.
+        [Fact]
+        public void Quick_try_install_then_uninstall() => Quick((box, model) =>
+        {
+            model.TryIt();
+            Assert.True(model.Primary());
+            AssertBackupHoldsRed(box);
+            box.Windows.Registry.Settle();
+            box.Installer().Uninstall();
+        });
+
+        private static void Quick(System.Action<InstallSandbox, SetupViewModel> actions) => Run(box =>
+        {
+            var model = Model(box);
+            box.Windows.Registry.PutsOldAccentBack = true;
+            model.PickColor(BlueColor);
+
+            actions(box, model);
+
+            box.Windows.Registry.Settle();
+            AssertRed(box);
+        });
+
         private static void Then(InstallSandbox box, System.Action action)
         {
             action();
@@ -163,6 +234,8 @@ namespace LightDarkToggle.Tests
             Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(Dwm, "AccentColor"));
             Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(Accent, "AccentColorMenu"));
             Assert.Equal(WindowsPalette(), box.Windows.Registry.Value(Accent, "AccentPalette"));
+            Assert.Equal(0xFF2311E8L, box.Windows.Registry.Value(Dwm, "AccentColorInactive"));
+            Assert.Equal(0x00112233, box.Windows.Registry.Value(Accent, "StartColorMenu"));
         }
 
         private static void AssertBackupHoldsRed(InstallSandbox box) =>
