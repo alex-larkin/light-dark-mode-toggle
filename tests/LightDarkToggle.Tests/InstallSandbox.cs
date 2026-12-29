@@ -56,6 +56,7 @@ namespace LightDarkToggle.Tests
             Paths, Windows.Registry, Shortcuts, theme ?? Windows.Theme, WriteIcon, version ?? Running, Log)
         {
             LockedFileWait = TimeSpan.FromMilliseconds(50),
+            ShortcutRenewalWait = TimeSpan.Zero,
         };
 
         public static Settings Chosen(Rgb? color) =>

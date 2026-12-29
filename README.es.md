@@ -46,6 +46,7 @@ Descargue la versión nueva y haga doble clic en ella. El botón dice **Actualiz
 - Para cambiar el color o las teclas, abra **Light Dark Toggle Settings** desde el menú Inicio. Elija sus opciones y haga clic en **Guardar**.
 - Un atajo necesita al menos dos de las teclas Ctrl, Alt y Mayús, junto con una letra, un número o de F1 a F11.
 - Si otro acceso directo u otro programa ya usa sus teclas, la ventana le pide que elija otras. No siempre puede detectarlo.
+- Si las teclas de atajo no hacen nada, cierre la sesión de Windows y vuelva a iniciarla. Eso puede hacer que funcionen.
 
 ## Qué cambia en su PC
 

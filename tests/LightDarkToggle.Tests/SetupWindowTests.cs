@@ -502,6 +502,31 @@ namespace LightDarkToggle.Tests
             window.Close();
         });
 
+        // Renewing the Start menu entry blocks the window for a few seconds.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Saving_shows_the_wait_cursor_until_it_is_over(bool fails) => Run(English, box =>
+        {
+            Install(box, InstallSandbox.Blue);
+            var installer = box.Installer();
+            installer.ShortcutRenewalWait = TimeSpan.FromHours(1);
+            Cursor? during = null;
+            installer.Pause = _ => during = Mouse.OverrideCursor;
+            var model = new SetupViewModel(
+                installer, new FakeHotKeyProbe(), box.Paths, box.Windows.Theme, box.Windows.Store,
+                InstallSandbox.Running, box.Source, box.Log);
+            var window = Show(model);
+            model.PickColor(InstallSandbox.Green);
+            box.Shortcuts.Reset(failingWrite: fails ? 1 : 0);
+
+            Click(Part<Button>(window, "Primary"));
+
+            Assert.Equal(Cursors.Wait, during);
+            Assert.Null(Mouse.OverrideCursor);
+            window.Close();
+        });
+
         [Theory]
         [InlineData(100, 400, 0, 700, 100)]   // fits where it is
         [InlineData(500, 400, 0, 700, 300)]   // past the bottom

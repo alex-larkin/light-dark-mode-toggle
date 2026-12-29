@@ -13,6 +13,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -65,7 +66,7 @@ namespace LightDarkToggle.UI
             ShowLess.Click += (_, __) => Expand(false, Customize);
             SeeDetails.Click += (_, __) => ToggleDetails();
             TryButton.Click += (_, __) => model.TryIt();
-            Primary.Click += (_, __) => model.Primary();
+            Primary.Click += (_, __) => RunPrimary();
             OpenSettings.Click += (_, __) => OpenSettingsFile();
             Uninstall.Click += (_, __) => UninstallApp();
             Guide.Click += (_, __) => OpenGuide();
@@ -337,6 +338,20 @@ namespace LightDarkToggle.UI
                 KeyHint.BringIntoView();
                 Announce(KeyHint);
             }));
+        }
+
+        // Renewing the Start menu entry holds this thread for a few seconds.
+        private void RunPrimary()
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                model.Primary();
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
         }
 
         // The button that was pressed disappears, so focus goes to the one that takes its place.

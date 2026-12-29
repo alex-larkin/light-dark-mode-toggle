@@ -54,6 +54,9 @@ namespace LightDarkToggle.Core
             });
         }
 
+        /// <summary>For what the other methods here cannot undo.</summary>
+        public void OnUndo(Action step) => steps.Push(step);
+
         /// <summary>For values in a key of the app's own, which is removed if it held none of them.</summary>
         public void KeepValues(IRegistry registry, string key, IEnumerable<string> names)
         {

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.ExceptionServices;
@@ -57,6 +58,9 @@ namespace LightDarkToggle.Core
         private const string ToggleArgument = "--toggle";
         private const string SettingsArgument = "--settings";
 
+        // In the app's own key while the Start menu entry is gone, in case the process ends before it is back.
+        private const string PendingKeys = "PendingShortcutKeys";
+
         private static readonly Rgb DefaultIconColor = new Rgb(0x00, 0x78, 0xD7);
 
         // The names this app gives its icons, and the temporary file of one being written; anything else in the folder is someone else's.
@@ -75,6 +79,9 @@ namespace LightDarkToggle.Core
         private readonly Action<string, Rgb> writeIcon;
         private readonly Version version;
         private readonly ILog log;
+
+        // Since the Start menu entry was last deleted here; null if it was not.
+        private Stopwatch? sinceEntryDeleted;
 
         /// <param name="writeIcon">Saves the app's icon, in a color, to a path.</param>
         /// <param name="version">The version of the running app.</param>
@@ -104,21 +111,33 @@ namespace LightDarkToggle.Core
         public TimeSpan LockedFileWait { get; set; } = TimeSpan.FromSeconds(5);
 
         /// <summary>
+        /// How long after deleting the Start menu entry to create it again. Windows drops a shortcut's keys
+        /// about a second after its file is deleted or changed, even if a new one has been saved by then.
+        /// </summary>
+        public TimeSpan ShortcutRenewalWait { get; set; } = TimeSpan.FromSeconds(3);
+
+        /// <summary>Waits out the rest of that time. Tests look around here, without waiting.</summary>
+        public Action<TimeSpan> Pause { get; set; } = Thread.Sleep;
+
+        /// <summary>
         /// Runs once the new exe is written beside the old one, with its path, before it is swapped in. Tests
         /// stand in for antivirus software here.
         /// </summary>
         public Action<string> ExeWritten { get; set; } = _ => { };
 
         /// <summary>The keys on the Start menu entry; null if there are none to read.</summary>
-        public HotKey? InstalledHotKey => shortcuts.Read(paths.ToggleShortcut)?.HotKey;
+        public HotKey? InstalledHotKey => File.Exists(paths.ToggleShortcut)
+            ? shortcuts.Read(paths.ToggleShortcut)?.HotKey
+            : PendingHotKey();
 
         /// <summary>
         /// The keys on a Start menu entry left from an earlier installation; null unless it still points to
         /// the app.
         /// </summary>
         public HotKey? KeptHotKey =>
-            shortcuts.Read(paths.ToggleShortcut) is Shortcut left
-            && string.Equals(left.Target, paths.ExePath, StringComparison.OrdinalIgnoreCase)
+            !File.Exists(paths.ToggleShortcut) ? PendingHotKey()
+            : shortcuts.Read(paths.ToggleShortcut) is Shortcut left
+                && string.Equals(left.Target, paths.ExePath, StringComparison.OrdinalIgnoreCase)
                 ? left.HotKey
                 : null;
 
@@ -270,11 +289,19 @@ namespace LightDarkToggle.Core
                 rollback.KeepFile(icon);
                 writeIcon(icon, color);
 
-                WriteShortcut(rollback, paths.ToggleShortcut, ToggleArgument, icon, hotKey);
-                WriteShortcut(rollback, paths.SettingsShortcut, SettingsArgument, icon, null);
+                // The Start menu entry holds the keys. If it has to change, it is deleted here and created
+                // last, so that the other work is done during the wait.
+                var entry = NewShortcut(paths.ToggleShortcut, ToggleArgument, icon, hotKey);
+                var renew = !IsAlready(entry);
+                if (renew)
+                {
+                    RemoveEntry(rollback, hotKey);
+                }
+
+                WriteShortcut(rollback, NewShortcut(paths.SettingsShortcut, SettingsArgument, icon, null));
                 if (createDesktopIcon || IsOurs(paths.DesktopShortcut))
                 {
-                    WriteShortcut(rollback, paths.DesktopShortcut, ToggleArgument, icon, null);
+                    WriteShortcut(rollback, NewShortcut(paths.DesktopShortcut, ToggleArgument, icon, null));
                 }
 
                 if (sourceExe != null)
@@ -289,6 +316,11 @@ namespace LightDarkToggle.Core
                 }
 
                 applier.Apply(settings, theme.IsDark);
+                if (renew)
+                {
+                    CreateEntry(entry);
+                }
+
                 theme.Announce();
             }
             catch (Exception e)
@@ -330,19 +362,128 @@ namespace LightDarkToggle.Core
             });
         }
 
-        private void WriteShortcut(Rollback rollback, string path, string argument, string icon, HotKey? hotKey)
+        private Shortcut NewShortcut(string path, string argument, string icon, HotKey? hotKey) => new Shortcut
         {
-            // The Desktop and Start menu belong to Windows, so they are not undone.
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            rollback.KeepFile(path);
-            shortcuts.Write(new Shortcut
+            Path = path,
+            Target = paths.ExePath,
+            Arguments = argument,
+            IconPath = icon,
+            HotKey = hotKey,
+        };
+
+        // A shortcut that would not change is not written: saving one over itself can lose its keys.
+        private bool IsAlready(Shortcut wanted) =>
+            shortcuts.Read(wanted.Path) is Shortcut found
+            && string.Equals(found.Target, wanted.Target, StringComparison.OrdinalIgnoreCase)
+            && found.Arguments == wanted.Arguments
+            && string.Equals(found.IconPath, wanted.IconPath, StringComparison.OrdinalIgnoreCase)
+            && found.Description == wanted.Description
+            && found.HotKey?.ToShellValue() == wanted.HotKey?.ToShellValue();
+
+        // For the shortcuts with no keys, which can be written in place.
+        private void WriteShortcut(Rollback rollback, Shortcut shortcut)
+        {
+            if (IsAlready(shortcut))
             {
-                Path = path,
-                Target = paths.ExePath,
-                Arguments = argument,
-                IconPath = icon,
-                HotKey = hotKey,
-            });
+                return;
+            }
+
+            // The Desktop and Start menu belong to Windows, so they are not undone.
+            Directory.CreateDirectory(Path.GetDirectoryName(shortcut.Path)!);
+            rollback.KeepFile(shortcut.Path);
+            shortcuts.Write(shortcut);
+        }
+
+        // Deletes the Start menu entry, if there is one, to be created again by CreateEntry.
+        private void RemoveEntry(Rollback rollback, HotKey newKeys)
+        {
+            var path = paths.ToggleShortcut;
+            if (!File.Exists(path))
+            {
+                rollback.OnUndo(DeleteEntry);
+                return;
+            }
+
+            var before = shortcuts.Read(path);
+            var bytes = File.ReadAllBytes(path);
+            rollback.OnUndo(() => PutBackEntry(before, bytes));
+            RememberKeys(newKeys);
+            DeleteEntry();
+        }
+
+        private void CreateEntry(Shortcut entry)
+        {
+            WaitForWindows();
+            Directory.CreateDirectory(Path.GetDirectoryName(entry.Path)!);
+            shortcuts.Write(entry);
+            RememberKeys(null);
+        }
+
+        // Its keys have to work again, so it too waits after a deletion.
+        private void PutBackEntry(Shortcut? before, byte[] bytes)
+        {
+            var path = paths.ToggleShortcut;
+            if (FileSwap.Holds(path, bytes))
+            {
+                RememberKeys(null);
+                return;
+            }
+
+            RememberKeys(before?.HotKey);
+            DeleteEntry();
+            WaitForWindows();
+            if (before == null || !BestEffort("write the old Start menu entry", () => shortcuts.Write(before)))
+            {
+                FileSwap.Replace(path, stream => stream.Write(bytes, 0, bytes.Length));
+            }
+
+            RememberKeys(null);
+        }
+
+        private void DeleteEntry()
+        {
+            if (File.Exists(paths.ToggleShortcut))
+            {
+                File.Delete(paths.ToggleShortcut);
+                sinceEntryDeleted = Stopwatch.StartNew();
+            }
+        }
+
+        private void WaitForWindows()
+        {
+            var left = ShortcutRenewalWait - (sinceEntryDeleted?.Elapsed ?? ShortcutRenewalWait);
+            if (left > TimeSpan.Zero)
+            {
+                Pause(left);
+            }
+        }
+
+        // Null forgets them. Only a safety net, so a problem here does not stop anything.
+        private void RememberKeys(HotKey? keys) => BestEffort("record the shortcut keys", () =>
+        {
+            if (keys is HotKey known)
+            {
+                registry.Set(ThemeKeys.App, PendingKeys, RegistryEntry.DWord(known.ToShellValue()));
+            }
+            else
+            {
+                registry.DeleteValue(ThemeKeys.App, PendingKeys);
+            }
+        });
+
+        private HotKey? PendingHotKey()
+        {
+            try
+            {
+                return registry.Get(ThemeKeys.App, PendingKeys)?.AsNumber() is uint value
+                    ? HotKey.FromShellValue(unchecked((ushort)value))
+                    : null;
+            }
+            catch (Exception e)
+            {
+                log.Error("Could not read the recorded shortcut keys.", e);
+                return null;
+            }
         }
 
         // False for a missing file, and for a shortcut someone made to something else under our name.

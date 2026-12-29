@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -596,6 +597,7 @@ namespace LightDarkToggle.Tests
 
             Assert.Equal(TimeSpan.FromSeconds(5), installer.LockedFileWait);
             Assert.Equal(TimeSpan.FromSeconds(20), Core.Installer.UnattendedFileWait);
+            Assert.Equal(TimeSpan.FromSeconds(3), installer.ShortcutRenewalWait);
         });
 
         [Fact]
@@ -678,6 +680,166 @@ namespace LightDarkToggle.Tests
 
             Assert.Equal(InstallState.RunningIsNewer, box.Installer().State(Running));
         });
+
+        // Saving a shortcut over itself can lose its keys on a real PC.
+        [Fact]
+        public void Unchanged_shortcuts_are_not_written() => Run(box =>
+        {
+            Old(box);
+            box.Shortcuts.Reset(failingWrite: 0);
+            var pauses = new List<TimeSpan>();
+
+            Waiting(box, pauses.Add).Save(Chosen(BlueColor), Keys);
+            Waiting(box, pauses.Add).Update(box.Source, Chosen(BlueColor), Keys);
+
+            Assert.Empty(box.Shortcuts.Written);
+            Assert.Empty(pauses);
+        });
+
+        [Fact]
+        public void A_changed_Start_menu_entry_is_deleted_early_and_created_after_the_wait() => Run(box =>
+        {
+            Old(box);
+            box.Shortcuts.Reset(failingWrite: 0);
+            var pauses = new List<TimeSpan>();
+
+            Waiting(box, pause =>
+            {
+                pauses.Add(pause);
+                Assert.False(File.Exists(box.Paths.ToggleShortcut));
+                // The other work is done during the wait.
+                Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.SettingsShortcut)!.IconPath);
+                Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.DesktopShortcut)!.IconPath);
+                Assert.Equal(GreenColor, box.Windows.Theme.Accent);
+            }).Save(Chosen(GreenColor), Keys); // only the color changes
+
+            AssertAlmostTheWholeWait(Assert.Single(pauses));
+            var toggle = box.Shortcuts.Read(box.Paths.ToggleShortcut)!;
+            Assert.Equal(box.Icon(GreenColor), toggle.IconPath);
+            Assert.Equal(Keys, toggle.HotKey);
+            Assert.Equal(Path.GetFileName(box.Paths.ToggleShortcut), box.Shortcuts.Written.Last());
+        });
+
+        [Fact]
+        public void New_keys_renew_only_the_Start_menu_entry() => Run(box =>
+        {
+            Old(box);
+            box.Shortcuts.Reset(failingWrite: 0);
+            var pauses = new List<TimeSpan>();
+
+            Waiting(box, pause =>
+            {
+                pauses.Add(pause);
+                Assert.False(File.Exists(box.Paths.ToggleShortcut));
+            }).Save(Chosen(BlueColor), OtherKeys);
+
+            Assert.Single(pauses);
+            Assert.Equal(new[] { Path.GetFileName(box.Paths.ToggleShortcut) }, box.Shortcuts.Written);
+            Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
+        });
+
+        // As when the process is ended during the wait, and the app is run again.
+        [Fact]
+        public void The_keys_are_known_while_the_entry_is_gone_and_forgotten_afterwards() => Run(box =>
+        {
+            var registry = new string[0];
+            Old(box);
+            var before = box.Windows.Registry.Dump();
+
+            Waiting(box, _ =>
+            {
+                Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
+                Assert.Equal(OtherKeys, box.Installer().KeptHotKey);
+                Assert.Equal(InstallState.SameVersion, box.Installer().State(Running));
+                registry = box.Windows.Registry.Dump().ToArray();
+            }).Save(Chosen(BlueColor), OtherKeys);
+
+            Assert.NotEmpty(registry);
+            Assert.NotEqual(before, registry);
+            Assert.Equal(before, box.Windows.Registry.Dump());
+        });
+
+        [Theory]
+        [InlineData(1)] // the Settings shortcut
+        [InlineData(3)] // the new entry itself
+        public void A_failure_after_the_deletion_brings_the_old_entry_back_after_the_wait(int failingWrite) =>
+            Run(box =>
+            {
+                Old(box);
+                var disk = box.Disk();
+                var registry = box.Windows.Registry.Dump();
+                box.Shortcuts.Reset(failingWrite);
+                var pauses = new List<TimeSpan>();
+                var installer = Waiting(box, pause =>
+                {
+                    pauses.Add(pause);
+                    Assert.False(File.Exists(box.Paths.ToggleShortcut));
+                });
+
+                Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), OtherKeys));
+
+                AssertAlmostTheWholeWait(pauses.Last());
+                Assert.Equal(Path.GetFileName(box.Paths.ToggleShortcut), box.Shortcuts.Written.Last());
+                Assert.Equal(disk, box.Disk());
+                Assert.Equal(registry, box.Windows.Registry.Dump());
+            });
+
+        [Fact]
+        public void An_entry_that_cannot_be_read_comes_back_byte_for_byte() => Run(box =>
+        {
+            Old(box);
+            File.WriteAllText(box.Paths.ToggleShortcut, "not readable");
+            var disk = box.Disk();
+            box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "StartColorMenu");
+
+            Assert.Throws<IOException>(() => box.Installer().Save(Chosen(GreenColor), Keys));
+
+            Assert.Equal(disk, box.Disk());
+        });
+
+        [Fact]
+        public void A_first_install_does_not_wait() => Run(box =>
+        {
+            var pauses = new List<TimeSpan>();
+
+            Waiting(box, pauses.Add).Install(box.Source, Chosen(BlueColor), Keys);
+
+            Assert.Empty(pauses);
+            Assert.Equal(Keys, box.Installer().InstalledHotKey);
+        });
+
+        // A retry right after a failed one must not create the entry that was just taken away.
+        [Fact]
+        public void An_entry_deleted_a_moment_ago_is_not_created_at_once() => Run(box =>
+        {
+            var pauses = new List<TimeSpan>();
+            var installer = Waiting(box, pauses.Add);
+            box.Shortcuts.Reset(failingWrite: 0);
+            installer.Install(box.Source, Chosen(BlueColor), Keys);
+            box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "StartColorMenu");
+            Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), Keys));
+            File.Delete(box.Paths.ToggleShortcut);
+            pauses.Clear();
+
+            installer.Save(Chosen(BlueColor), Keys);
+
+            AssertAlmostTheWholeWait(Assert.Single(pauses));
+        });
+
+        private static HotKey OtherKeys =>
+            HotKey.TryCreate(true, true, false, 'J', out var keys) ? keys : throw new InvalidOperationException();
+
+        // An hour, so that the time the test itself takes does not matter. Nothing really waits.
+        private static Installer Waiting(InstallSandbox box, Action<TimeSpan> pause)
+        {
+            var installer = box.Installer();
+            installer.ShortcutRenewalWait = TimeSpan.FromHours(1);
+            installer.Pause = pause;
+            return installer;
+        }
+
+        private static void AssertAlmostTheWholeWait(TimeSpan pause) =>
+            Assert.InRange(pause, TimeSpan.FromMinutes(59), TimeSpan.FromHours(1));
 
         // Installed with blue, and with the announcement count at one.
         private static void Old(InstallSandbox box) =>

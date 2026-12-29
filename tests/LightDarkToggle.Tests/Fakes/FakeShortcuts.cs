@@ -19,8 +19,12 @@ namespace LightDarkToggle.Tests.Fakes
         /// <summary>The write with this number, counted from 1 after <see cref="Reset"/>, throws.</summary>
         public int FailingWrite { get; set; }
 
+        /// <summary>The names of the files written since <see cref="Reset"/>, in order.</summary>
+        public List<string> Written { get; } = new List<string>();
+
         public void Reset(int failingWrite)
         {
+            Written.Clear();
             writes = 0;
             FailingWrite = failingWrite;
         }
@@ -32,6 +36,7 @@ namespace LightDarkToggle.Tests.Fakes
                 throw new IOException("Fake failure writing " + s.Path);
             }
 
+            Written.Add(Path.GetFileName(s.Path));
             File.WriteAllLines(s.Path, new[]
             {
                 s.Target, s.Arguments, s.IconPath, s.Description, (s.HotKey?.ToShellValue() ?? 0).ToString(),

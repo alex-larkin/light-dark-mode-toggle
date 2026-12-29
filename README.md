@@ -46,6 +46,7 @@ Download the new version and double-click it. The button says **Update**. Your c
 - To change the color or keys, open **Light Dark Toggle Settings** from the Start menu. Make your choices and click **Save**.
 - A shortcut needs at least two of Ctrl, Alt and Shift, with a letter, a number or F1 to F11.
 - If another shortcut or program already uses your keys, the window asks you to choose others. It cannot always find this.
+- If your shortcut keys do nothing, sign out of Windows and sign in again. That can make them work.
 
 ## What it changes on your PC
 
