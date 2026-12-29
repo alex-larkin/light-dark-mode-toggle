@@ -2,6 +2,7 @@
 // Copyright © 2026 SIL Global
 // SPDX-License-Identifier: MIT
 
+using System;
 using System.IO;
 using LightDarkToggle.Core;
 using LightDarkToggle.Tests.Fakes;
@@ -67,6 +68,18 @@ namespace LightDarkToggle.Tests
             Assert.True(Quietly(box));
 
             Assert.Equal(HotKey.Default, box.Installer().InstalledHotKey);
+        });
+
+        // A shortcut press just before can keep the installed exe in use for many seconds.
+        [Fact]
+        public void Waits_longer_than_the_window_for_a_file_in_use() => InstallSandbox.Run(box =>
+        {
+            var installer = box.Installer();
+
+            Assert.True(QuietInstall.Run(
+                installer, probe, box.Paths, box.Windows.Theme, Running, box.Source, box.Log));
+
+            Assert.Equal(TimeSpan.FromSeconds(20), installer.LockedFileWait);
         });
 
         [Fact]

@@ -14,6 +14,7 @@ namespace LightDarkToggle.Core
             Installer installer, IHotKeyProbe probe, InstallPaths paths, WindowsTheme theme, Version running,
             string sourceExe, ILog log)
         {
+            installer.LockedFileWait = Installer.UnattendedFileWait;
             var ran = false;
             theme.AsOneChange(() => ran = Put(installer, probe, paths, theme, running, sourceExe, log));
             return ran;

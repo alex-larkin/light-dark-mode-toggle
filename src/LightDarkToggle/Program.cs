@@ -243,6 +243,7 @@ namespace LightDarkToggle
                 var registry = new WindowsRegistry();
                 var (theme, turn) = NewTheme(registry, log);
                 var installer = NewInstaller(InstallPaths.ForCurrentUser(), registry, theme, log);
+                installer.LockedFileWait = Installer.UnattendedFileWait;
                 var result = default(UninstallResult);
                 var ran = turn.Run(() => result = installer.Uninstall(), TurnWait);
                 if (ran && result == UninstallResult.Finished)

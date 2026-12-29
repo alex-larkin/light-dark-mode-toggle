@@ -93,6 +93,13 @@ namespace LightDarkToggle.Core
             this.log = log;
         }
 
+        /// <summary>
+        /// The <see cref="LockedFileWait"/> for a run with no window to freeze. A shortcut press keeps the
+        /// exe in use while it waits its turn (up to 10 s) and then announces (over 9 s on one PC), with
+        /// nothing on screen to close.
+        /// </summary>
+        public static readonly TimeSpan UnattendedFileWait = TimeSpan.FromSeconds(20);
+
         /// <summary>How long to wait for a closing program or antivirus to let go of the exe.</summary>
         public TimeSpan LockedFileWait { get; set; } = TimeSpan.FromSeconds(5);
 

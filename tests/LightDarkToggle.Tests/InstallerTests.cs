@@ -586,6 +586,18 @@ namespace LightDarkToggle.Tests
             Assert.All(strangers, file => Assert.True(File.Exists(file)));
         });
 
+        // Update waits on the window's thread, so only runs with no window wait longer.
+        [Fact]
+        public void The_wait_for_a_file_in_use_is_short_unless_raised() => Run(box =>
+        {
+            var installer = new Installer(
+                box.Paths, box.Windows.Registry, box.Shortcuts, box.Windows.Theme, (path, color) => { }, Running,
+                box.Log);
+
+            Assert.Equal(TimeSpan.FromSeconds(5), installer.LockedFileWait);
+            Assert.Equal(TimeSpan.FromSeconds(20), Core.Installer.UnattendedFileWait);
+        });
+
         [Fact]
         public void The_exe_swap_waits_for_a_scanner_to_let_go() => Run(box =>
         {
