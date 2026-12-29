@@ -11,6 +11,8 @@
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
     <IsPackable>false</IsPackable>
+    <!-- The icon tests read the rendered pixels. -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>

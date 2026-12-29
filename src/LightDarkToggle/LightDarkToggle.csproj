@@ -17,6 +17,8 @@
     <!-- The app ships as a single exe, so no LightDarkToggle.exe.config. -->
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Drawn by tools/New-AppIcon.ps1. -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Version>1.0.0</Version>
     <Product>Light Dark Toggle</Product>
     <Company>SIL Global</Company>
