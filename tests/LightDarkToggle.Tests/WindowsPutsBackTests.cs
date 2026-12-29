@@ -96,7 +96,7 @@ namespace LightDarkToggle.Tests
             box.Windows.Registry.PutsOldAccentBack = true;
             model.PickColor(BlueColor);
             Then(box, model.TryIt);
-            box.IconFails = !themeFails;
+            box.Shortcuts.ReadFails = !themeFails;
             var menuColors = 0;
             box.Windows.Registry.Writing = (key, name) =>
             {

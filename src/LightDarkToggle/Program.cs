@@ -305,12 +305,7 @@ namespace LightDarkToggle
 
         private static Installer NewInstaller(InstallPaths paths, IRegistry registry, WindowsTheme theme, ILog log) =>
             new Installer(
-                paths, registry, new ShellShortcuts(), HotKeyProbe.ForCurrentUser(), theme, WriteIcon,
-                ShellNotifier.ItemChanged, RunningVersion, log);
-
-        // Drawing the icon loads WPF, which a toggle must not.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void WriteIcon(string path, Rgb color) => IconWriter.Write(path, color);
+                paths, registry, new ShellShortcuts(), HotKeyProbe.ForCurrentUser(), theme, RunningVersion, log);
 
         private static Version RunningVersion => typeof(Program).Assembly.GetName().Version;
 

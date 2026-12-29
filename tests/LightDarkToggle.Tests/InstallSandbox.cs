@@ -50,18 +50,11 @@ namespace LightDarkToggle.Tests
 
         public FakeHotKeyProbe Probe { get; } = new FakeHotKeyProbe();
 
-        /// <summary>The paths Windows was told had changed, in order.</summary>
-        public List<string> Told { get; } = new List<string>();
-
-        public bool TellingFails { get; set; }
-
-        public bool IconFails { get; set; }
-
         public static void Run(Action<InstallSandbox> test) =>
             InTemporaryFolder(folder => test(new InstallSandbox(folder)));
 
         public Installer Installer(Version? version = null, WindowsTheme? theme = null) => new Installer(
-            Paths, Windows.Registry, Shortcuts, Probe, theme ?? Windows.Theme, WriteIcon, Tell,
+            Paths, Windows.Registry, Shortcuts, Probe, theme ?? Windows.Theme,
             version ?? Running, Log)
         {
             LockedFileWait = TimeSpan.FromMilliseconds(50),
@@ -81,8 +74,6 @@ namespace LightDarkToggle.Tests
             return path;
         }
 
-        public string Icon(Rgb color) => Path.Combine(Paths.DataFolder, $"icon-{color.ToHex().Substring(1)}.ico");
-
         /// <summary>Every folder, and every file with its text, to compare two moments.</summary>
         public string[] Disk() => Directory.EnumerateFileSystemEntries(Root, "*", SearchOption.AllDirectories)
             .Select(path => Directory.Exists(path)
@@ -92,26 +83,5 @@ namespace LightDarkToggle.Tests
             .ToArray();
 
         public string[] Files() => Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories).ToArray();
-
-        private void Tell(string path)
-        {
-            if (TellingFails)
-            {
-                throw new IOException("Fake failure telling Windows");
-            }
-
-            Told.Add(path);
-        }
-
-        private void WriteIcon(string path, Rgb color)
-        {
-            if (IconFails)
-            {
-                throw new IOException("Fake icon failure");
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, color.ToHex());
-        }
     }
 }

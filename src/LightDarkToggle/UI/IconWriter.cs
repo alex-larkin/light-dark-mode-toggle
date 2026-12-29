@@ -7,41 +7,40 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using LightDarkToggle.Core;
 
 namespace LightDarkToggle.UI
 {
     /// <summary>
-    /// Draws the app's icon in an accent color. Lower left of the diagonal: an accent area with the sun
-    /// cut out of it. Upper right: an accent sun on nothing.
+    /// Draws the app's icon, black and white, whatever the accent color: a black border with a white ring
+    /// inside it. Lower left of the diagonal: a black area with the sun cut out of it. Upper right: a black
+    /// sun on white. Only the outside of the rounded border is transparent.
     /// </summary>
     public static class IconWriter
     {
         private static readonly int[] Sizes = { 16, 20, 24, 32, 48, 64, 256 };
 
-        private static readonly Color RingColor = Color.FromRgb(0xEC, 0xEE, 0xF1);
-
-        public static BitmapSource Render(Rgb accent, int size)
+        public static BitmapSource Render(int size)
         {
             var design = size == 16 ? SmallDesign(16, disk: 3, rayStart: 4, rayEnd: 6, cutRayEnd: 5, diagonal: 4)
                 : size == 20 ? SmallDesign(20, disk: 3.5, rayStart: 5, rayEnd: 7, cutRayEnd: 7, diagonal: 4)
                 : size == 24 ? SmallDesign(24, disk: 4.5, rayStart: 6, rayEnd: 9, cutRayEnd: 9, diagonal: 5)
                 : LargeDesign();
-            var accentBrush = new SolidColorBrush(Color.FromRgb(accent.R, accent.G, accent.B));
             var visual = new DrawingVisual();
             using (var drawing = visual.RenderOpen())
             {
                 var box = design.Box;
                 drawing.PushTransform(new ScaleTransform(size / box, size / box));
-                design.Ring.Stroke(drawing, box, new SolidColorBrush(RingColor));
+                design.Ring.Stroke(drawing, box, Brushes.White);
+                // Behind the area and the sun, so that nothing inside the icon shows what is under it.
+                drawing.DrawGeometry(Brushes.White, null, design.Ring.Outline(box));
 
                 var lowerLeft = Triangle(new Point(0, box), box);
                 var upperRight = Triangle(new Point(box, 0), box);
                 var area = new CombinedGeometry(GeometryCombineMode.Exclude, design.Area.Outline(box), design.Sun);
-                drawing.DrawGeometry(accentBrush, null, Intersect(area, lowerLeft));
-                drawing.DrawGeometry(accentBrush, null, Intersect(design.Sun, upperRight));
+                drawing.DrawGeometry(Brushes.Black, null, Intersect(area, lowerLeft));
+                drawing.DrawGeometry(Brushes.Black, null, Intersect(design.Sun, upperRight));
 
-                design.Border.Stroke(drawing, box, accentBrush);
+                design.Border.Stroke(drawing, box, Brushes.Black);
             }
 
             var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
@@ -54,9 +53,9 @@ namespace LightDarkToggle.UI
         /// Saves an .ico file holding a PNG image of each size. The file is replaced in one step, so a
         /// failed write cannot leave half an icon.
         /// </summary>
-        public static void Write(string path, Rgb accent)
+        public static void Write(string path)
         {
-            var content = IconFile(Sizes.Select(size => Png(Render(accent, size))).ToArray());
+            var content = IconFile(Sizes.Select(size => Png(Render(size))).ToArray());
 
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             var temporary = path + ".tmp";

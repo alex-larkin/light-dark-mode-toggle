@@ -81,7 +81,7 @@ The app also adds two keys of its own:
 |---|---|
 | The app | `%LocalAppData%\Programs\LightDarkToggle\LightDarkToggle.exe` |
 | Your choices | `%AppData%\LightDarkToggle\settings.yaml` |
-| The icon, the error log (`log.txt`) and the guide, if you open it | `%LocalAppData%\LightDarkToggle\` |
+| The error log (`log.txt`) and the guide, if you open it | `%LocalAppData%\LightDarkToggle\` |
 | **Light Dark Toggle** (with the shortcut keys) and **Light Dark Toggle Settings** | Start menu |
 | **Light Dark Toggle** icon | Desktop |
 
@@ -93,7 +93,7 @@ A guide opened before installing is saved in `%TEMP%\LightDarkToggle\`.
 
 Open Windows **Settings > Apps > Installed apps**, find **Light Dark Toggle** and choose **Uninstall**. Or click **Uninstall...** in the app's settings window. If the guide is open in a PDF app, close it first.
 
-Uninstalling removes the app, its shortcuts, your choices, the icons, the log and the guide. It also:
+Uninstalling removes the app, its shortcuts, your choices, the log and the guide. It also:
 
 - puts the color on the taskbar and title bars back on or off, as it was before;
 - puts your original color back, **unless the color was changed in Windows Settings after the app last set it**. Then that color is left alone;
@@ -118,7 +118,7 @@ light_mode_use_accent: false
 - All three lines must be there.
 - Changing the color to `windows` in this file leaves the current color in place. To get your original color back, choose **Use my Windows color** in the window and click **Save**.
 
-Save the file. The change applies the next time you switch. The icon changes color only when you click **Save** in the window.
+Save the file. The change applies the next time you switch.
 
 **Saving from the window rewrites this file, so any comments you added are lost.**
 

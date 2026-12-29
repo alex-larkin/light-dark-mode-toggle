@@ -9,7 +9,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using LightDarkToggle.Core;
 using LightDarkToggle.UI;
 using Xunit;
 using static LightDarkToggle.Tests.TestSupport;
@@ -18,29 +17,30 @@ namespace LightDarkToggle.Tests
 {
     public class IconWriterTests
     {
-        private static readonly Rgb Accent = new Rgb(0xE8, 0x11, 0x23);
-        private static readonly Color AccentPixel = Color.FromRgb(0xE8, 0x11, 0x23);
-        private static readonly Color RingPixel = Color.FromRgb(0xEC, 0xEE, 0xF1);
         private static readonly int[] Sizes = { 16, 20, 24, 32, 48, 64, 256 };
 
         // Points are in the 100 x 100 box of the design.
         [Theory]
         [InlineData(50, 4.5, "border")]
         [InlineData(50, 9.25, "ring")]
-        [InlineData(18, 80, "accent area")]
+        [InlineData(18, 80, "black area")]
         [InlineData(54, 46, "upper right of the sun")]
-        public void Draws_opaque_parts(double x, double y, string part) => OnStaThread(() =>
+        [InlineData(46, 54, "where the sun is cut out")]
+        [InlineData(80, 20, "upper right triangle")]
+        public void Draws_black_and_white_parts(double x, double y, string part) => OnStaThread(() =>
         {
-            var expected = part == "ring" ? RingPixel : AccentPixel;
-            Assert.Equal(expected, PixelAt(IconWriter.Render(Accent, 256), x, y));
+            var white = part == "ring" || part == "where the sun is cut out" || part == "upper right triangle";
+            Assert.Equal(white ? Colors.White : Colors.Black, PixelAt(IconWriter.Render(256), x, y));
         });
 
+        // The corners of the box, outside the rounded border.
         [Theory]
-        [InlineData(80, 20)]
-        [InlineData(46, 54)]
         [InlineData(0, 0)]
-        public void Leaves_the_rest_transparent(double x, double y) => OnStaThread(() =>
-            Assert.Equal(0, PixelAt(IconWriter.Render(Accent, 256), x, y).A));
+        [InlineData(99, 0)]
+        [InlineData(0, 99)]
+        [InlineData(99, 99)]
+        public void Leaves_only_the_corners_transparent(double x, double y) => OnStaThread(() =>
+            Assert.Equal(0, PixelAt(IconWriter.Render(256), x, y).A));
 
         // Whole pixels, so that nothing is blurred. The sun has rays on both sides of the diagonal.
         [Theory]
@@ -49,31 +49,31 @@ namespace LightDarkToggle.Tests
         [InlineData(24, 6, 5)]
         public void Draws_small_sizes_on_whole_pixels(int size, int rayStart, int diagonal) => OnStaThread(() =>
         {
-            var image = IconWriter.Render(Accent, size);
+            var image = IconWriter.Render(size);
             var center = size / 2;
             Color At(int column, int row) => PixelAt(image, (column + 0.5) * 100 / size, (row + 0.5) * 100 / size);
 
-            Assert.Equal(AccentPixel, At(center, 0)); // border
-            Assert.Equal(RingPixel, At(center, 1));
-            Assert.Equal(AccentPixel, At(center, center - rayStart - 1)); // top ray
-            Assert.Equal(AccentPixel, At(center + diagonal, center - diagonal - 1)); // top right ray
-            Assert.Equal(0, At(center, center + rayStart).A); // bottom ray, cut out
-            Assert.Equal(AccentPixel, At(center + 1, center + rayStart)); // beside it
-            Assert.Equal(0, At(center - diagonal, center + diagonal).A); // bottom left ray, cut out
+            Assert.Equal(Colors.Black, At(center, 0)); // border
+            Assert.Equal(Colors.White, At(center, 1)); // ring
+            Assert.Equal(Colors.Black, At(center, center - rayStart - 1)); // top ray
+            Assert.Equal(Colors.Black, At(center + diagonal, center - diagonal - 1)); // top right ray
+            Assert.Equal(Colors.White, At(center, center + rayStart)); // bottom ray, cut out
+            Assert.Equal(Colors.Black, At(center + 1, center + rayStart)); // beside it
+            Assert.Equal(Colors.White, At(center - diagonal, center + diagonal)); // bottom left ray, cut out
         });
 
-        // At 16 pixels the accent area runs from pixel 2 to pixel 13. The bottom and left rays stop short of
+        // At 16 pixels the black area runs from pixel 2 to pixel 13. The bottom and left rays stop short of
         // its edge, so that they do not open into the ring.
         [Fact]
         public void The_cut_out_rays_stay_inside_the_area_at_16_pixels() => OnStaThread(() =>
         {
-            var image = IconWriter.Render(Accent, 16);
+            var image = IconWriter.Render(16);
             Color At(int column, int row) => PixelAt(image, (column + 0.5) * 100 / 16, (row + 0.5) * 100 / 16);
 
-            Assert.Equal(0, At(8, 12).A); // the bottom ray
-            Assert.Equal(AccentPixel, At(8, 13));
-            Assert.Equal(0, At(3, 8).A); // the left ray
-            Assert.Equal(AccentPixel, At(2, 8));
+            Assert.Equal(Colors.White, At(8, 12)); // the bottom ray
+            Assert.Equal(Colors.Black, At(8, 13));
+            Assert.Equal(Colors.White, At(3, 8)); // the left ray
+            Assert.Equal(Colors.Black, At(2, 8));
         });
 
         [Fact]
@@ -90,7 +90,7 @@ namespace LightDarkToggle.Tests
         {
             var path = Path.Combine(folder, "new", "app.ico");
 
-            IconWriter.Write(path, Accent);
+            IconWriter.Write(path);
 
             var bytes = File.ReadAllBytes(path);
             Assert.Equal(new byte[] { 0, 0, 1, 0, 7, 0 }, bytes.Take(6));
@@ -115,7 +115,7 @@ namespace LightDarkToggle.Tests
             var path = Path.Combine(folder, "app.ico");
             File.WriteAllText(path, "old");
 
-            IconWriter.Write(path, Accent);
+            IconWriter.Write(path);
 
             Assert.Equal(7, File.ReadAllBytes(path)[4]);
             Assert.Equal(new[] { path }, Directory.GetFiles(folder));
@@ -129,7 +129,7 @@ namespace LightDarkToggle.Tests
 
             using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
             {
-                Assert.ThrowsAny<IOException>(() => IconWriter.Write(path, Accent));
+                Assert.ThrowsAny<IOException>(() => IconWriter.Write(path));
             }
 
             Assert.Equal("old", File.ReadAllText(path));

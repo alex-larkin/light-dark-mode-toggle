@@ -330,20 +330,18 @@ namespace LightDarkToggle.UI
             {
                 // The installer puts the tried colors back just before its own theme writes, so that a tried
                 // color is not taken for one chosen in Windows. No earlier: writing them keeps Explorer too
-                // busy to renew the Start menu entry. The icon is made before then, so it is given the Windows
-                // color, which the theme cannot tell while a color is being tried.
-                var iconColor = tried ? windowsColor : (Rgb?)null;
+                // busy to renew the Start menu entry.
                 if (!isInstalled)
                 {
-                    installer.Install(sourceExe, Choices(), hotKey, trial.RestoreColors, iconColor);
+                    installer.Install(sourceExe, Choices(), hotKey, trial.RestoreColors);
                 }
                 else if (isUpdate)
                 {
-                    installer.Update(sourceExe, Choices(), hotKey, trial.RestoreColors, iconColor);
+                    installer.Update(sourceExe, Choices(), hotKey, trial.RestoreColors);
                 }
                 else
                 {
-                    installer.Save(Choices(), hotKey, trial.RestoreColors, iconColor);
+                    installer.Save(Choices(), hotKey, trial.RestoreColors);
                 }
 
                 // Read here, while what was just written can still be told apart from what Windows shows.

@@ -23,7 +23,6 @@ namespace LightDarkToggle.Core
             SettingsPath = SettingsFileIn(SettingsFolder);
             DataFolder = DataFolderIn(local);
             LogPath = LogFileIn(DataFolder);
-            ToggleIcon = Path.Combine(DataFolder, "icon.ico");
             ToggleShortcut = Path.Combine(startMenu, ToggleName);
             SettingsShortcut = Path.Combine(startMenu, SettingsName);
             DesktopShortcut = Path.Combine(desktop, ToggleName);
@@ -39,16 +38,10 @@ namespace LightDarkToggle.Core
 
         public string SettingsPath { get; }
 
-        /// <summary>Icons, the log and the PDF guides.</summary>
+        /// <summary>The log and the PDF guides.</summary>
         public string DataFolder { get; }
 
         public string LogPath { get; }
-
-        /// <summary>
-        /// The icon of the Start menu toggle entry. Its name never changes, so that a new color leaves the
-        /// entry, and with it the shortcut keys, alone.
-        /// </summary>
-        public string ToggleIcon { get; }
 
         /// <summary>In the Start menu; it owns the shortcut keys.</summary>
         public string ToggleShortcut { get; }

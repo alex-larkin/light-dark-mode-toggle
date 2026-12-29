@@ -81,7 +81,7 @@ La aplicación agrega además dos claves propias:
 |---|---|
 | La aplicación | `%LocalAppData%\Programs\LightDarkToggle\LightDarkToggle.exe` |
 | Sus opciones | `%AppData%\LightDarkToggle\settings.yaml` |
-| El icono, el registro de errores (`log.txt`) y la guía, si la abre | `%LocalAppData%\LightDarkToggle\` |
+| El registro de errores (`log.txt`) y la guía, si la abre | `%LocalAppData%\LightDarkToggle\` |
 | **Light Dark Toggle** (con las teclas de atajo) y **Light Dark Toggle Settings** | Menú Inicio |
 | Icono **Light Dark Toggle** | Escritorio |
 
@@ -93,7 +93,7 @@ Una guía abierta antes de instalar se guarda en `%TEMP%\LightDarkToggle\`.
 
 Abra **Configuración > Aplicaciones > Aplicaciones instaladas** en Windows, busque **Light Dark Toggle** y elija **Desinstalar**. O haga clic en **Desinstalar...** en la ventana de ajustes de la aplicación. Si tiene la guía abierta en una aplicación para PDF, ciérrela antes.
 
-Al desinstalar se quitan la aplicación, sus accesos directos, sus opciones, los iconos, el registro de errores y la guía. Además:
+Al desinstalar se quitan la aplicación, sus accesos directos, sus opciones, el registro de errores y la guía. Además:
 
 - el color en la barra de tareas y en las barras de título queda activado o desactivado como estaba antes;
 - vuelve su color original, **a menos que el color se haya cambiado en la Configuración de Windows después de que la aplicación lo puso por última vez**. En ese caso, ese color no se toca;
@@ -118,7 +118,7 @@ light_mode_use_accent: false
 - Las tres líneas tienen que estar.
 - Si cambia el color a `windows` en este archivo, el color actual se queda como está. Para recuperar su color original, elija **Usar mi color de Windows** en la ventana y haga clic en **Guardar**.
 
-Guarde el archivo. El cambio se aplica la próxima vez que cambie de modo. El icono cambia de color solo cuando hace clic en **Guardar** en la ventana.
+Guarde el archivo. El cambio se aplica la próxima vez que cambie de modo.
 
 **Al guardar desde la ventana se vuelve a escribir este archivo, así que se pierden los comentarios que usted haya agregado.**
 

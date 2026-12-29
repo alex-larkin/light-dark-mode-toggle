@@ -28,17 +28,14 @@ namespace LightDarkToggle.Tests
 
             Assert.Equal("new exe", File.ReadAllText(box.Paths.ExePath));
             Assert.Equal(BlueColor, SettingsFile.Read(box.Paths.SettingsPath).Settings!.AccentColor);
-            Assert.True(File.Exists(box.Icon(BlueColor)));
             var toggle = box.Shortcuts.Read(box.Paths.ToggleShortcut)!;
             var settings = box.Shortcuts.Read(box.Paths.SettingsShortcut)!;
             var desktop = box.Shortcuts.Read(box.Paths.DesktopShortcut)!;
             Assert.All(new[] { toggle, settings, desktop }, s =>
             {
                 Assert.Equal(box.Paths.ExePath, s.Target);
+                Assert.Equal(box.Paths.ExePath, s.IconPath);
             });
-            Assert.Equal(box.Paths.ToggleIcon, toggle.IconPath);
-            Assert.Equal(box.Icon(BlueColor), settings.IconPath);
-            Assert.Equal(box.Icon(BlueColor), desktop.IconPath);
             Assert.Equal("--toggle", toggle.Arguments);
             Assert.Equal("--settings", settings.Arguments);
             Assert.Equal("--toggle", desktop.Arguments);
@@ -57,17 +54,6 @@ namespace LightDarkToggle.Tests
             Assert.Equal(FakeWindows.Blue, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
             Assert.Equal(1, box.Windows.Registry.Value(FakeWindows.Personalize, "AppsUseLightTheme"));
             Assert.Equal(1, box.Windows.Registry.Value(FakeWindows.Personalize, "SystemUsesLightTheme"));
-        });
-
-        [Fact]
-        public void Icon_takes_the_windows_accent_or_the_default() => Run(box =>
-        {
-            box.Installer().Install(box.Source, Chosen(null), Keys);
-            Assert.True(File.Exists(box.Icon(RedColor)));
-
-            box.Windows.Registry.DeleteValue(FakeWindows.Dwm, "AccentColor");
-            box.Installer().Save(Chosen(null), Keys);
-            Assert.True(File.Exists(box.Icon(BlueColor)));
         });
 
         [Fact]
@@ -108,8 +94,6 @@ namespace LightDarkToggle.Tests
             File.WriteAllText(box.Paths.DesktopShortcut, "the user's own shortcut");
             Directory.CreateDirectory(box.Paths.SettingsFolder);
             File.WriteAllText(box.Paths.SettingsPath, "# the user's own settings");
-            Directory.CreateDirectory(box.Paths.DataFolder);
-            File.WriteAllText(box.Icon(BlueColor), "an older icon");
             var disk = box.Disk();
             var registry = box.Windows.Registry.Dump();
             box.Windows.Registry.Writing = FailOnce(FakeWindows.Accent, "AccentPalette");
@@ -161,11 +145,12 @@ namespace LightDarkToggle.Tests
         public void Failed_update_leaves_the_installed_app_as_it_was(int failingWrite) => Run(box =>
         {
             Old(box);
+            MakeStale(box);
             var disk = box.Disk();
             var registry = box.Windows.Registry.Dump();
             box.Shortcuts.Reset(failingWrite);
 
-            // New keys, so that all three shortcuts are written.
+            // New keys and two stale shortcuts, so that all three are written.
             Assert.Throws<IOException>(() => box.Installer().Update(box.Source, Chosen(GreenColor), OtherKeys));
 
             Assert.Equal(disk, box.Disk());
@@ -185,7 +170,7 @@ namespace LightDarkToggle.Tests
             Assert.Equal(disk, box.Disk());
             Assert.Equal(registry, box.Windows.Registry.Dump());
 
-            box.IconFails = true;
+            box.Shortcuts.ReadFails = true;
             Assert.Throws<IOException>(() => box.Installer().Save(Chosen(null), Keys));
             Assert.Equal(disk, box.Disk());
             Assert.Equal(registry, box.Windows.Registry.Dump());
@@ -216,22 +201,6 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void Save_with_new_color_replaces_icon_file() => Run(box =>
-        {
-            Old(box);
-            var stranger = Path.Combine(box.Paths.DataFolder, "icon-mine.ico");
-            File.WriteAllText(stranger, "not ours");
-
-            box.Installer().Save(Chosen(GreenColor), Keys);
-
-            Assert.False(File.Exists(box.Icon(BlueColor)));
-            Assert.True(File.Exists(stranger));
-            Assert.All(
-                new[] { box.Paths.SettingsShortcut, box.Paths.DesktopShortcut },
-                path => Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(path)!.IconPath));
-        });
-
-        [Fact]
         public void Save_choosing_windows_restores_original_accent() => Run(box =>
         {
             Old(box);
@@ -242,9 +211,6 @@ namespace LightDarkToggle.Tests
             Assert.Equal(FakeWindows.WindowsPalette(), box.Windows.Registry.Value(FakeWindows.Accent, "AccentPalette"));
             // The PC is in light mode, where these settings do not show the accent.
             Assert.Equal(0, box.Windows.Registry.Value(FakeWindows.Dwm, "ColorPrevalence"));
-            // The icon gets the restored color, not the one being replaced.
-            Assert.True(File.Exists(box.Icon(RedColor)));
-            Assert.False(File.Exists(box.Icon(BlueColor)));
         });
 
         [Fact]
@@ -255,7 +221,6 @@ namespace LightDarkToggle.Tests
             box.Installer().Install(box.Source, Chosen(null), Keys);
 
             Assert.Equal(FakeWindows.Red, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
-            Assert.True(File.Exists(box.Icon(RedColor)));
         });
 
         [Fact]
@@ -310,7 +275,6 @@ namespace LightDarkToggle.Tests
             box.Installer().Update(box.Source, Chosen(null), Keys);
 
             Assert.Equal(FakeWindows.Blue, box.Windows.Registry.Value(FakeWindows.Dwm, "AccentColor"));
-            Assert.True(File.Exists(box.Icon(BlueColor)));
         });
 
         [Fact]
@@ -347,6 +311,7 @@ namespace LightDarkToggle.Tests
         {
             var before = box.Disk();
             Old(box);
+            Directory.CreateDirectory(box.Paths.DataFolder);
             foreach (var name in new[]
             {
                 "log.txt", "guide-eng.pdf", "guide-spa.pdf", "guide-eng.pdf.tmp", "guide-spa.pdf.tmp",
@@ -356,10 +321,8 @@ namespace LightDarkToggle.Tests
             }
 
             File.WriteAllText(box.Paths.SettingsPath + ".tmp", "ours");
-            File.WriteAllText(box.Paths.ToggleIcon + ".tmp", "ours");
             var stranger = Path.Combine(box.Paths.DataFolder, "icon-mine.ico");
             File.WriteAllText(stranger, "not ours");
-            Assert.True(File.Exists(box.Paths.ToggleIcon));
 
             box.Installer().Uninstall();
 
@@ -410,6 +373,7 @@ namespace LightDarkToggle.Tests
         {
             Old(box);
             var guide = Path.Combine(box.Paths.DataFolder, "guide-eng.pdf");
+            Directory.CreateDirectory(box.Paths.DataFolder);
             File.WriteAllText(guide, "guide");
 
             using (new FileStream(guide, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -567,38 +531,13 @@ namespace LightDarkToggle.Tests
             Assert.NotEqual(InstallState.NotInstalled, box.Installer().State(Running));
         });
 
-        [Fact]
-        public void Leftover_temporary_icons_are_removed_and_nothing_like_them() => Run(box =>
-        {
-            Old(box);
-            var ours = box.Icon(GreenColor) + ".tmp";
-            var strangers = new[] { "icon-mine.ico.tmp", "icon-107C10.ico.tmp.bak", "icon-107C1.ico.tmp" }
-                .Select(name => Path.Combine(box.Paths.DataFolder, name))
-                .ToArray();
-            foreach (var file in strangers.Append(ours))
-            {
-                File.WriteAllText(file, "left over");
-            }
-
-            box.Installer().Save(Chosen(BlueColor), Keys);
-
-            Assert.False(File.Exists(ours));
-            Assert.All(strangers, file => Assert.True(File.Exists(file)));
-
-            File.WriteAllText(ours, "left over");
-            box.Installer().Uninstall();
-
-            Assert.False(File.Exists(ours));
-            Assert.All(strangers, file => Assert.True(File.Exists(file)));
-        });
-
         // Update waits on the window's thread, so only runs with no window wait longer.
         [Fact]
         public void The_wait_for_a_file_in_use_is_short_unless_raised() => Run(box =>
         {
             var installer = new Installer(
-                box.Paths, box.Windows.Registry, box.Shortcuts, box.Probe, box.Windows.Theme, (path, color) => { },
-                path => { }, Running, box.Log);
+                box.Paths, box.Windows.Registry, box.Shortcuts, box.Probe, box.Windows.Theme, Running,
+                box.Log);
 
             Assert.Equal(TimeSpan.FromSeconds(5), installer.LockedFileWait);
             Assert.Equal(TimeSpan.FromSeconds(20), Core.Installer.UnattendedFileWait);
@@ -704,50 +643,17 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void A_new_color_leaves_the_Start_menu_entry_alone_and_redraws_its_icon() => Run(box =>
+        public void A_new_color_writes_no_shortcut() => Run(box =>
         {
             Old(box);
-            var entry = File.ReadAllText(box.Paths.ToggleShortcut);
             box.Shortcuts.Reset(failingWrite: 0);
-            box.Told.Clear();
             var pauses = new List<TimeSpan>();
-            // Deleting it would fail while it is held open this way.
-            using (new FileStream(box.Paths.ToggleShortcut, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                Waiting(box, pauses.Add).Save(Chosen(GreenColor), Keys);
-            }
+
+            Waiting(box, pauses.Add).Save(Chosen(GreenColor), Keys);
 
             Assert.Empty(pauses);
-            Assert.Equal(entry, File.ReadAllText(box.Paths.ToggleShortcut));
-            Assert.Equal(2, box.Shortcuts.Written.Count); // the Settings shortcut and the desktop icon
-            Assert.Equal(GreenColor.ToHex(), File.ReadAllText(box.Paths.ToggleIcon));
-            Assert.Equal(new[] { box.Paths.ToggleIcon, box.Paths.ToggleShortcut }, box.Told);
-            Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.SettingsShortcut)!.IconPath);
-            Assert.Equal(box.Icon(GreenColor), box.Shortcuts.Read(box.Paths.DesktopShortcut)!.IconPath);
-        });
-
-        [Fact]
-        public void An_unchanged_icon_is_not_announced() => Run(box =>
-        {
-            Old(box);
-            box.Told.Clear();
-
-            box.Installer().Save(Chosen(BlueColor), OtherKeys);
-
-            Assert.Empty(box.Told);
-        });
-
-        [Fact]
-        public void Failing_to_tell_Windows_does_not_fail_the_save() => Run(box =>
-        {
-            Old(box);
-            box.TellingFails = true;
-
-            box.Installer().Save(Chosen(GreenColor), Keys);
-
+            Assert.Empty(box.Shortcuts.Written);
             Assert.Equal(GreenColor, box.Windows.Theme.Accent);
-            Assert.Equal(GreenColor.ToHex(), File.ReadAllText(box.Paths.ToggleIcon));
-            Assert.Equal(2, box.Log.Errors.Count); // the icon and the entry
         });
 
         [Theory]
@@ -765,7 +671,7 @@ namespace LightDarkToggle.Tests
 
             Assert.Equal(new[] { "wait 60 without entry", "wait 2 with entry", "theme" }, steps);
             Assert.Equal(OtherKeys, box.Installer().InstalledHotKey);
-            Assert.Equal(box.Paths.ToggleIcon, box.Shortcuts.Read(box.Paths.ToggleShortcut)!.IconPath);
+            Assert.Equal(box.Paths.ExePath, box.Shortcuts.Read(box.Paths.ToggleShortcut)!.IconPath);
         });
 
         [Fact]
@@ -851,7 +757,7 @@ namespace LightDarkToggle.Tests
         {
             Old(box);
             var entry = box.Shortcuts.Read(box.Paths.ToggleShortcut)!;
-            entry.IconPath = box.Icon(BlueColor); // as an earlier build left it
+            entry.IconPath = Path.Combine(box.Paths.DataFolder, "icon.ico"); // as an earlier build left it
             box.Shortcuts.Write(entry);
             box.Shortcuts.Reset(failingWrite: 0);
             var steps = new List<string>();
@@ -859,7 +765,7 @@ namespace LightDarkToggle.Tests
             Watched(box, steps).Save(Chosen(BlueColor), Keys);
 
             Assert.Equal(new[] { "wait 60 without entry", "wait 2 with entry" }, steps.Take(2));
-            Assert.Equal(box.Paths.ToggleIcon, box.Shortcuts.Read(box.Paths.ToggleShortcut)!.IconPath);
+            Assert.Equal(box.Paths.ExePath, box.Shortcuts.Read(box.Paths.ToggleShortcut)!.IconPath);
 
             box.Shortcuts.Reset(failingWrite: 0);
             steps.Clear();
@@ -872,7 +778,7 @@ namespace LightDarkToggle.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void A_failure_writing_the_theme_brings_back_the_entry_and_its_icon(bool newKeys) => Run(box =>
+        public void A_failure_writing_the_theme_brings_back_the_entry(bool newKeys) => Run(box =>
         {
             Old(box);
             var disk = box.Disk();
@@ -895,15 +801,11 @@ namespace LightDarkToggle.Tests
                 }
             };
             var asked = Asked(box);
-            box.Told.Clear();
 
             Assert.Throws<IOException>(() => installer.Save(Chosen(GreenColor), newKeys ? OtherKeys : Keys));
 
             Assert.Equal(disk, box.Disk());
             Assert.Equal(registry, box.Windows.Registry.Dump());
-            Assert.Equal(box.Paths.ToggleIcon, box.Told.Last(path => path != box.Paths.ToggleShortcut));
-            Assert.Equal(box.Paths.ToggleShortcut, box.Told.Last());
-            Assert.Equal(4, box.Told.Count); // the new icon, then the old one again
             // The theme goes back first, then the entry, with the same waits.
             Assert.Equal(
                 newKeys
@@ -946,6 +848,7 @@ namespace LightDarkToggle.Tests
             Run(box =>
             {
                 Old(box);
+                MakeStale(box);
                 var disk = box.Disk();
                 var registry = box.Windows.Registry.Dump();
                 box.Shortcuts.Reset(failingWrite);
@@ -1094,6 +997,17 @@ namespace LightDarkToggle.Tests
 
         private static void AssertNear(double seconds, TimeSpan pause) =>
             Assert.InRange(pause.TotalSeconds, seconds - 0.5, seconds);
+
+        // The two shortcuts without keys, as an earlier build left them, so that they are written again.
+        private static void MakeStale(InstallSandbox box)
+        {
+            foreach (var path in new[] { box.Paths.SettingsShortcut, box.Paths.DesktopShortcut })
+            {
+                var shortcut = box.Shortcuts.Read(path)!;
+                shortcut.IconPath = "an older icon";
+                box.Shortcuts.Write(shortcut);
+            }
+        }
 
         // Installed with blue, and with the announcement count at one.
         private static void Old(InstallSandbox box) =>

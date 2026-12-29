@@ -280,8 +280,8 @@ strings:
     spa: "Sus opciones: %AppData%\\LightDarkToggle\\settings.yaml"
   details_file_data:
     context: "In the list of changes. Do not translate the folder or file names."
-    eng: "In %LocalAppData%\\LightDarkToggle: the icon, an error log and, if you open it, the guide (guide-eng.pdf). A guide opened before installing goes to %TEMP%\\LightDarkToggle and stays there."
-    spa: "En %LocalAppData%\\LightDarkToggle: el icono, un registro de errores y, si la abre, la guía (guide-spa.pdf). Una guía abierta antes de instalar va a %TEMP%\\LightDarkToggle y se queda allí."
+    eng: "In %LocalAppData%\\LightDarkToggle: an error log and, if you open it, the guide (guide-eng.pdf). A guide opened before installing goes to %TEMP%\\LightDarkToggle and stays there."
+    spa: "En %LocalAppData%\\LightDarkToggle: un registro de errores y, si la abre, la guía (guide-spa.pdf). Una guía abierta antes de instalar va a %TEMP%\\LightDarkToggle y se queda allí."
   heading_details_shortcuts:
     context: "A heading in the list of changes."
     eng: "Shortcuts and app list"

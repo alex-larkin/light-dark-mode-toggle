@@ -47,6 +47,7 @@ namespace LightDarkToggle.UI
             InitializeComponent();
             WindowTheme.Follow(this, () => model.IsWindowsDark);
             AddSwatches();
+            SummaryIcon.Source = IconWriter.Render(IconPixels);
 
             ConfirmUninstall = AskToUninstall;
             PickCustomColor = AskForColor;
@@ -301,7 +302,6 @@ namespace LightDarkToggle.UI
             if (drawnColor != shown)
             {
                 drawnColor = shown;
-                SummaryIcon.Source = IconWriter.Render(shown, IconPixels);
                 Primary.Background = Brush(shown);
                 Primary.Foreground = Brush(InkOn(shown));
             }

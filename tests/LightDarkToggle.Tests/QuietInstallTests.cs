@@ -55,7 +55,6 @@ namespace LightDarkToggle.Tests
 
             Assert.Equal(settings, File.ReadAllText(box.Paths.SettingsPath));
             Assert.Equal(keys, box.Installer().InstalledHotKey);
-            Assert.True(File.Exists(box.Icon(Green)));
         });
 
         [Fact]

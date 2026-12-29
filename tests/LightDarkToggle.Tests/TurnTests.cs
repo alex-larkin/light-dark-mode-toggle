@@ -80,7 +80,7 @@ namespace LightDarkToggle.Tests
                     model.PickColor(InstallSandbox.Blue);
                     model.TryIt();
                     windows.WaitForStart();
-                    box.IconFails = true;
+                    box.Shortcuts.ReadFails = true;
                     Assert.False(model.Primary());
                     break;
                 case "quiet install":

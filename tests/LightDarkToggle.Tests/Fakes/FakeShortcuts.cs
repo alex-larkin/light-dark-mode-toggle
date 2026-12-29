@@ -20,6 +20,9 @@ namespace LightDarkToggle.Tests.Fakes
         /// <summary>The write with this number, counted from 1 after <see cref="Reset"/>, throws.</summary>
         public int FailingWrite { get; set; }
 
+        /// <summary>Every read throws.</summary>
+        public bool ReadFails { get; set; }
+
         /// <summary>The names of the files written since <see cref="Reset"/>, in order.</summary>
         public List<string> Written { get; } = new List<string>();
 
@@ -46,6 +49,11 @@ namespace LightDarkToggle.Tests.Fakes
 
         public Shortcut? Read(string path)
         {
+            if (ReadFails)
+            {
+                throw new IOException("Fake failure reading " + path);
+            }
+
             if (!File.Exists(path))
             {
                 return null;

@@ -12,16 +12,13 @@ carries the new icon. Uses Windows PowerShell 5.1 and shows no prompts.
 The built LightDarkToggle.exe; the Debug build by default. It is read into memory, so it is not locked.
 .PARAMETER OutputPath
 The .ico file to write; the project's Assets\app.ico by default.
-.PARAMETER Color
-The accent color, as "#RRGGBB" or the Windows color number.
 .EXAMPLE
 .\New-AppIcon.ps1
 #>
 [CmdletBinding()]
 param(
     [string]$ExePath,
-    [string]$OutputPath,
-    [string]$Color = '#0078D7'
+    [string]$OutputPath
 )
 
 Set-StrictMode -Version Latest
@@ -46,13 +43,7 @@ if (-not (Test-Path -LiteralPath $exeFullPath -PathType Leaf)) {
 }
 
 $assembly = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($exeFullPath))
-$rgbType = $assembly.GetType('LightDarkToggle.Core.Rgb', $true)
 $iconWriterType = $assembly.GetType('LightDarkToggle.UI.IconWriter', $true)
 
-$parseArguments = [object[]]@($Color, $null)
-if (-not $rgbType.GetMethod('TryParse').Invoke($null, $parseArguments)) {
-    throw "Not a color: $Color"
-}
-
-$iconWriterType.GetMethod('Write').Invoke($null, [object[]]@($outputFullPath, $parseArguments[1]))
+$iconWriterType.GetMethod('Write').Invoke($null, [object[]]@($outputFullPath))
 Write-Output "Wrote $outputFullPath"

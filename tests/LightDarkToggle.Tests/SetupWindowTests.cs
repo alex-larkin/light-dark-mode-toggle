@@ -569,7 +569,7 @@ namespace LightDarkToggle.Tests
         [Fact]
         public void A_button_stopped_for_another_reason_keeps_the_focus() => Run(English, box =>
         {
-            box.IconFails = true;
+            box.Shortcuts.ReadFails = true;
             var model = Model(box);
             var window = Show(model);
             var button = Part<Button>(window, "Primary");

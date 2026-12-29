@@ -7,7 +7,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.ExceptionServices;
-using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
@@ -61,11 +60,6 @@ namespace LightDarkToggle.Core
         // In the app's own key while the Start menu entry is gone, in case the process ends before it is back.
         private const string PendingKeys = "PendingShortcutKeys";
 
-        private static readonly Rgb DefaultIconColor = new Rgb(0x00, 0x78, 0xD7);
-
-        // The names this app gives its icons, and the temporary file of one being written; anything else in the folder is someone else's.
-        private static readonly Regex IconName = new Regex(@"^icon-[0-9A-F]{6}\.ico(\.tmp)?$", RegexOptions.IgnoreCase);
-
         private static readonly string[] Guides = { "guide-eng.pdf", "guide-spa.pdf" };
 
         private static readonly TimeSpan RetryPause = TimeSpan.FromMilliseconds(250);
@@ -77,8 +71,6 @@ namespace LightDarkToggle.Core
         private readonly WindowsTheme theme;
         private readonly OriginalThemeStore store;
         private readonly AccentApplier applier;
-        private readonly Action<string, Rgb> writeIcon;
-        private readonly Action<string> itemChanged;
         private readonly Version version;
         private readonly ILog log;
 
@@ -87,12 +79,10 @@ namespace LightDarkToggle.Core
         private HotKey? deletedKeys;
 
         /// <param name="probe">Asked only whether Windows has let go of a deleted entry's keys.</param>
-        /// <param name="writeIcon">Saves the app's icon, in a color, to a path.</param>
-        /// <param name="itemChanged">Tells Windows that what a path shows has changed.</param>
         /// <param name="version">The version of the running app.</param>
         public Installer(
             InstallPaths paths, IRegistry registry, IShortcuts shortcuts, IHotKeyProbe probe, WindowsTheme theme,
-            Action<string, Rgb> writeIcon, Action<string> itemChanged, Version version, ILog log)
+            Version version, ILog log)
         {
             this.paths = paths;
             this.registry = registry;
@@ -101,8 +91,6 @@ namespace LightDarkToggle.Core
             this.theme = theme;
             store = new OriginalThemeStore(registry);
             applier = new AccentApplier(theme, store);
-            this.writeIcon = writeIcon;
-            this.itemChanged = itemChanged;
             this.version = ThreeParts(version);
             this.log = log;
         }
@@ -194,35 +182,26 @@ namespace LightDarkToggle.Core
         /// Runs once the Start menu entry has settled, directly before the first theme write here. A failure
         /// puts the theme back as this left it. For <see cref="Save"/> and <see cref="Update"/> too.
         /// </param>
-        /// <param name="windowsColor">
-        /// With the Windows color chosen, the color for the icon, which is worked out before
-        /// <paramref name="beforeTheme"/> runs. Give it if the theme cannot tell yet; null to read the theme.
-        /// </param>
-        public void Install(
-            string sourceExe, Settings settings, HotKey hotKey, Action? beforeTheme = null,
-            Rgb? windowsColor = null) => Put(
+        public void Install(string sourceExe, Settings settings, HotKey hotKey, Action? beforeTheme = null) => Put(
             sourceExe, settings, hotKey, createDesktopIcon: true, restoreAccent: settings.AccentColor == null,
-            beforeTheme, windowsColor);
+            beforeTheme);
 
-        public void Save(Settings settings, HotKey hotKey, Action? beforeTheme = null, Rgb? windowsColor = null)
+        public void Save(Settings settings, HotKey hotKey, Action? beforeTheme = null)
         {
             RequireInstalled();
             Put(
                 null, settings, hotKey, createDesktopIcon: false, restoreAccent: settings.AccentColor == null,
-                beforeTheme, windowsColor);
+                beforeTheme);
         }
 
-        public void Update(
-            string sourceExe, Settings settings, HotKey hotKey, Action? beforeTheme = null, Rgb? windowsColor = null)
+        public void Update(string sourceExe, Settings settings, HotKey hotKey, Action? beforeTheme = null)
         {
             RequireInstalled();
 
             // An update keeps the settings, so the original accent comes back only if "windows" is new.
             var newlyWindows = settings.AccentColor == null
                 && SettingsFile.Read(paths.SettingsPath).Settings?.AccentColor != null;
-            Put(
-                sourceExe, settings, hotKey, createDesktopIcon: false, restoreAccent: newlyWindows, beforeTheme,
-                windowsColor);
+            Put(sourceExe, settings, hotKey, createDesktopIcon: false, restoreAccent: newlyWindows, beforeTheme);
         }
 
         /// <summary>
@@ -254,9 +233,6 @@ namespace LightDarkToggle.Core
 
             Delete(paths.SettingsPath);
             Delete(paths.SettingsPath + ".tmp");
-            DeleteIcons(keep: null);
-            Delete(paths.ToggleIcon);
-            Delete(paths.ToggleIcon + ".tmp");
             foreach (var guide in Guides)
             {
                 Delete(Path.Combine(paths.DataFolder, guide));
@@ -300,18 +276,13 @@ namespace LightDarkToggle.Core
         // What Install, Save and Update share, with the undoing. sourceExe is null for a save.
         private void Put(
             string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent,
-            Action? beforeTheme, Rgb? windowsColor) => theme.AsOneChange(() => Write(
-                sourceExe, settings, hotKey, createDesktopIcon, restoreAccent, beforeTheme, windowsColor));
+            Action? beforeTheme) => theme.AsOneChange(() => Write(
+                sourceExe, settings, hotKey, createDesktopIcon, restoreAccent, beforeTheme));
 
         private void Write(
             string? sourceExe, Settings settings, HotKey hotKey, bool createDesktopIcon, bool restoreAccent,
-            Action? beforeTheme, Rgb? windowsColor)
+            Action? beforeTheme)
         {
-            var color = settings.AccentColor
-                ?? windowsColor
-                ?? (restoreAccent ? applier.AccentAfterRestore() : theme.Accent)
-                ?? DefaultIconColor;
-            var icon = Path.Combine(paths.DataFolder, $"icon-{color.ToHex().Substring(1)}.ico");
             var rollback = new Rollback(log);
             try
             {
@@ -326,25 +297,20 @@ namespace LightDarkToggle.Core
                 rollback.KeepFile(paths.SettingsPath + ".tmp");
                 SettingsFile.Write(paths.SettingsPath, settings);
 
-                rollback.CreateFolder(paths.DataFolder);
-                rollback.KeepFile(icon);
-                writeIcon(icon, color);
-                WriteToggleIcon(color, rollback);
-
                 // The Start menu entry holds the keys. If it has to change, it is deleted here and created
                 // again before the first theme write, beforeTheme's included: writing the theme keeps
                 // Explorer too busy to handle the deletion in time. The other work is done during the wait.
-                var entry = NewShortcut(paths.ToggleShortcut, ToggleArgument, paths.ToggleIcon, hotKey);
+                var entry = NewShortcut(paths.ToggleShortcut, ToggleArgument, hotKey);
                 var renew = !IsAlready(entry);
                 if (renew)
                 {
                     RemoveEntry(rollback, hotKey);
                 }
 
-                WriteShortcut(rollback, NewShortcut(paths.SettingsShortcut, SettingsArgument, icon, null));
+                WriteShortcut(rollback, NewShortcut(paths.SettingsShortcut, SettingsArgument, null));
                 if (createDesktopIcon || IsOurs(paths.DesktopShortcut))
                 {
-                    WriteShortcut(rollback, NewShortcut(paths.DesktopShortcut, ToggleArgument, icon, null));
+                    WriteShortcut(rollback, NewShortcut(paths.DesktopShortcut, ToggleArgument, null));
                 }
 
                 if (sourceExe != null)
@@ -373,9 +339,6 @@ namespace LightDarkToggle.Core
                 rollback.Undo();
                 throw;
             }
-
-            // Only now that nothing can bring an old shortcut back.
-            DeleteIcons(keep: icon);
         }
 
         private void CopyExe(string sourceExe, Rollback rollback)
@@ -406,45 +369,13 @@ namespace LightDarkToggle.Core
             });
         }
 
-        // Redrawn in place under one name, so that the Start menu entry can stay as it is.
-        private void WriteToggleIcon(Rgb color, Rollback rollback)
-        {
-            var path = paths.ToggleIcon;
-            var before = File.Exists(path) ? File.ReadAllBytes(path) : null;
-            var changed = false;
-
-            // Pushed first, so that it runs once the old contents are back.
-            rollback.OnUndo(() =>
-            {
-                if (changed)
-                {
-                    TellIconChanged();
-                }
-            });
-            rollback.KeepFile(path);
-            writeIcon(path, color);
-            changed = before == null || !FileSwap.Holds(path, before);
-            if (changed)
-            {
-                TellIconChanged();
-            }
-        }
-
-        // Or Windows would go on showing the old picture. Only the looks, so a problem stops nothing.
-        private void TellIconChanged()
-        {
-            foreach (var path in new[] { paths.ToggleIcon, paths.ToggleShortcut })
-            {
-                BestEffort("tell Windows about the new icon of " + path, () => itemChanged(path));
-            }
-        }
-
-        private Shortcut NewShortcut(string path, string argument, string icon, HotKey? hotKey) => new Shortcut
+        // The icon is the one in the exe, which never changes.
+        private Shortcut NewShortcut(string path, string argument, HotKey? hotKey) => new Shortcut
         {
             Path = path,
             Target = paths.ExePath,
             Arguments = argument,
-            IconPath = icon,
+            IconPath = paths.ExePath,
             HotKey = hotKey,
         };
 
@@ -769,22 +700,6 @@ namespace LightDarkToggle.Core
                 }
             }
         }
-
-        private void DeleteIcons(string? keep) => BestEffort("remove old icons", () =>
-        {
-            if (!Directory.Exists(paths.DataFolder))
-            {
-                return;
-            }
-
-            foreach (var file in Directory.GetFiles(paths.DataFolder, "icon-*"))
-            {
-                if (IconName.IsMatch(Path.GetFileName(file)) && (keep == null || !SamePath(file, keep)))
-                {
-                    Delete(file);
-                }
-            }
-        });
 
         private void Delete(string path) => BestEffort("remove " + path, () =>
         {

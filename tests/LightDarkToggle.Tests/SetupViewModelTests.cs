@@ -316,7 +316,7 @@ namespace LightDarkToggle.Tests
             model.PickColor(BlueColor);
             model.TryIt();
             var announced = box.Windows.Broadcaster.Count;
-            box.IconFails = true;
+            box.Shortcuts.ReadFails = true;
 
             Assert.False(model.Primary());
 
@@ -341,7 +341,7 @@ namespace LightDarkToggle.Tests
             var model = Model(box, version: update ? Newer : Running);
             model.PickColor(GreenColor);
             model.TryIt();
-            box.IconFails = true;
+            box.Shortcuts.ReadFails = true;
 
             Assert.False(model.Primary());
 
@@ -382,7 +382,7 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void Installing_the_Windows_color_after_a_try_gives_the_icon_and_accent_the_original_one() => Run(box =>
+        public void Installing_the_Windows_color_after_a_try_brings_back_the_original_accent() => Run(box =>
         {
             var model = Model(box);
             model.PickColor(BlueColor);
@@ -396,7 +396,7 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void Saving_after_a_try_gives_the_icon_a_color_picked_in_Windows_before_it() => Run(box =>
+        public void Saving_after_a_try_keeps_a_color_picked_in_Windows_before_it() => Run(box =>
         {
             Install(box, GreenColor);
             box.Windows.Theme.WriteAccent(Purple);
@@ -412,7 +412,7 @@ namespace LightDarkToggle.Tests
         });
 
         [Fact]
-        public void Updating_with_the_Windows_color_after_a_try_does_not_give_the_icon_the_tried_one() => Run(box =>
+        public void Updating_with_the_Windows_color_after_a_try_does_not_keep_the_tried_one() => Run(box =>
         {
             box.Installer().Install(box.Source, Chosen(null), HotKey.Default);
             var model = Model(box, version: Newer);
@@ -790,7 +790,7 @@ namespace LightDarkToggle.Tests
         [Fact]
         public void Install_failure_shows_a_message_and_stays_open() => Run(box =>
         {
-            box.IconFails = true;
+            box.Shortcuts.ReadFails = true;
             var model = Model(box);
 
             Assert.False(model.Primary());
@@ -916,13 +916,9 @@ namespace LightDarkToggle.Tests
             installer ?? box.Installer(version), probe ?? new FakeHotKeyProbe(), box.Paths, box.Windows.Theme,
             box.Windows.Store, version ?? Running, box.Source, box.Log, inTurn);
 
-        // The accent on screen, and the color of both kinds of icon.
-        private static void AssertColor(InstallSandbox box, Rgb color)
-        {
+        // The accent on screen.
+        private static void AssertColor(InstallSandbox box, Rgb color) =>
             Assert.Equal(color, box.Windows.Theme.Accent);
-            Assert.Equal(color.ToHex(), File.ReadAllText(box.Paths.ToggleIcon));
-            Assert.Equal(box.Icon(color), box.Shortcuts.Read(box.Paths.SettingsShortcut)!.IconPath);
-        }
 
         private static void Install(InstallSandbox box, Rgb color) =>
             box.Installer().Install(box.Source, Chosen(color), HotKey.Default);
