@@ -36,8 +36,7 @@ namespace LightDarkToggle.Core
                 if (settings.AccentColor == null)
                 {
                     // Undo any tried color first, so a color chosen in Windows is what gets judged.
-                    theme.Restore(start.Theme, ThemeKeys.Prevalence.Concat(ThemeKeys.Colors));
-                    store.LastWrittenAccent = start.LastWrittenAccent;
+                    RestoreColors();
                     applier.RestoreOriginalAccent();
                 }
 
@@ -48,6 +47,23 @@ namespace LightDarkToggle.Core
                 theme.Announce();
             }
         }
+
+        /// <summary>
+        /// Puts back the colors and where they show, but not the mode, and goes on trying. Not announced.
+        /// </summary>
+        public void RestoreColors()
+        {
+            if (start == null)
+            {
+                return;
+            }
+
+            theme.Restore(start.Theme, ThemeKeys.Prevalence.Concat(ThemeKeys.Colors));
+            store.LastWrittenAccent = start.LastWrittenAccent;
+        }
+
+        /// <summary>Ends the trial and leaves everything as it is now.</summary>
+        public void Keep() => start = null;
 
         public void Cancel()
         {

@@ -17,7 +17,7 @@ namespace LightDarkToggle.Tests
     public class TranslationsFileTests
     {
         // Written ahead of the screens that show them. Remove once Task 9 uses them.
-        private static readonly string[] NotYetUsed = { "label_changes_notice", "label_how_to_uninstall" };
+        private static readonly string[] NotYetUsed = { "label_changes_notice" };
 
         private static readonly string SourceFolder = FindSourceFolder();
 

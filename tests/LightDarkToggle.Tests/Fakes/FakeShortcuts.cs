@@ -67,10 +67,45 @@ namespace LightDarkToggle.Tests.Fakes
     {
         public string? UsedBy { get; set; }
 
-        public string? ShortcutUsing(HotKey key, IEnumerable<string> ignorePaths) => UsedBy;
+        public bool Registered { get; set; }
 
-        public bool IsRegisteredElsewhere(HotKey key) => false;
+        public char? Character { get; set; }
 
-        public char? CharacterTypedBy(HotKey key) => null;
+        /// <summary>Every question throws.</summary>
+        public bool Fails { get; set; }
+
+        /// <summary>How often it was asked whether keys are taken.</summary>
+        public int TakenQuestions { get; private set; }
+
+        public IReadOnlyList<string> Ignored { get; private set; } = new string[0];
+
+        public string? ShortcutUsing(HotKey key, IEnumerable<string> ignorePaths)
+        {
+            Check();
+            TakenQuestions++;
+            Ignored = new List<string>(ignorePaths);
+            return UsedBy;
+        }
+
+        public bool IsRegisteredElsewhere(HotKey key)
+        {
+            Check();
+            TakenQuestions++;
+            return Registered;
+        }
+
+        public char? CharacterTypedBy(HotKey key)
+        {
+            Check();
+            return Character;
+        }
+
+        private void Check()
+        {
+            if (Fails)
+            {
+                throw new IOException("Fake probe failure");
+            }
+        }
     }
 }

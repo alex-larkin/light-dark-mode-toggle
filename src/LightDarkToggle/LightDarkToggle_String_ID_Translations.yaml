@@ -14,6 +14,50 @@ strings:
     context: The path through Windows Settings; use the names Windows itself shows in that language.
     eng: "To uninstall: Windows Settings > Apps > Installed apps > Light Dark Toggle > Uninstall."
     spa: "Para desinstalar: Configuración de Windows > Aplicaciones > Aplicaciones instaladas > Light Dark Toggle > Desinstalar."
+  button_install:
+    context: "The main button of the setup window when the app is not installed yet."
+    eng: Install
+    spa: Instalar
+  button_save:
+    context: "The main button of the setup window when the app is already installed; it saves the choices."
+    eng: Save
+    spa: Guardar
+  button_update:
+    context: "The main button of the setup window when this copy is newer than the installed one."
+    eng: Update
+    spa: Actualizar
+  label_key_shift:
+    context: "The name of the Shift key, as printed on keyboards and shown by Windows in that language."
+    eng: Shift
+    spa: Mayús
+  message_ready:
+    context: "Shown after Install, Save or Update worked, followed by how to uninstall. {0} is the shortcut keys, such as Ctrl + Alt + D."
+    eng: "All set. Press {0} to switch between light and dark mode."
+    spa: "Todo listo. Presione {0} para cambiar entre el modo claro y el modo oscuro."
+  note_keys_type_character:
+    context: "A note, not an error, under the shortcut keys. {0} is the keys, {1} the character they also type."
+    eng: "{0} also types {1} on one of your keyboard layouts. If you use these keys for the shortcut, they might not type that character anymore."
+    spa: "{0} también escribe {1} en una de sus distribuciones de teclado. Si usa estas teclas como atajo, es posible que ya no escriban ese carácter."
+  error_keys_taken:
+    context: "The chosen shortcut keys belong to another shortcut. {0} is the keys, {1} the name of that shortcut."
+    eng: "{0} is already used by the shortcut \"{1}\". Choose other keys."
+    spa: "El acceso directo «{1}» ya usa {0}. Elija otras teclas."
+  error_keys_in_use:
+    context: "Windows says a running program has already taken the chosen shortcut keys. {0} is the keys."
+    eng: "Another program already uses {0}. Choose other keys."
+    spa: "Otro programa ya usa {0}. Elija otras teclas."
+  error_setup_failed:
+    context: "Install, Save or Update failed. Do not translate the folder or file name."
+    eng: "Light Dark Toggle could not finish. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
+    spa: "Light Dark Toggle no pudo terminar. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+  error_settings_file:
+    context: "Shown above the list of mistakes in the settings file."
+    eng: "The settings file has a mistake, so the standard choices are shown. Saving replaces the file."
+    spa: "El archivo de ajustes tiene un error, así que se muestran las opciones estándar. Al guardar se reemplaza el archivo."
+  error_settings_unreadable:
+    context: "The settings file exists but cannot be opened."
+    eng: "The settings file could not be opened, so the standard choices are shown."
+    spa: "No se pudo abrir el archivo de ajustes, así que se muestran las opciones estándar."
   error_settings_color:
     context: "A bad color in the settings file. {0} is the line number, {1} what the user typed. Do not translate the word windows."
     eng: "Line {0}: \"{1}\" is not a color. Use # followed by six digits or letters from A to F, such as \"#E81123\", or the word windows."

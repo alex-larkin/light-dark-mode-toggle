@@ -162,6 +162,42 @@ namespace LightDarkToggle.Tests
             Assert.Equal(before, windows.Registry.Dump());
         }
 
+        [Fact]
+        public void Restoring_colors_keeps_the_mode_and_the_trial()
+        {
+            Install();
+            windows.DWord(Desktop, "AutoColorization", 1);
+            var before = windows.Registry.Dump();
+            session.Toggle(Chosen);
+
+            session.RestoreColors();
+
+            Assert.True(windows.Theme.IsDark);
+            Assert.True(session.IsActive);
+            Assert.Equal(Installed, windows.Theme.Accent);
+            Assert.Equal(Installed, windows.Store.LastWrittenAccent);
+            Assert.False(windows.Theme.AccentShown);
+            Assert.Equal(1, windows.Registry.Value(Desktop, "AutoColorization"));
+
+            session.Cancel();
+
+            Assert.Equal(before, windows.Registry.Dump());
+        }
+
+        [Fact]
+        public void Keeping_ends_the_trial_and_changes_nothing()
+        {
+            session.Toggle(Chosen);
+            var tried = windows.Registry.Dump();
+
+            session.Keep();
+            session.Cancel();
+
+            Assert.False(session.IsActive);
+            Assert.Equal(tried, windows.Registry.Dump());
+            Assert.Equal(1, windows.Broadcaster.Count);
+        }
+
         private void Install() => windows.Applier.Apply(new Settings(Installed, true, false), dark: false);
     }
 }
