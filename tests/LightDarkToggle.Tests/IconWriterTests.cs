@@ -5,14 +5,13 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Runtime.ExceptionServices;
-using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LightDarkToggle.Core;
 using LightDarkToggle.UI;
 using Xunit;
+using static LightDarkToggle.Tests.TestSupport;
 
 namespace LightDarkToggle.Tests
 {
@@ -121,41 +120,6 @@ namespace LightDarkToggle.Tests
             var row = (int)(y * image.PixelHeight / 100);
             straight.CopyPixels(new Int32Rect(column, row, 1, 1), pixel, 4, 0);
             return Color.FromArgb(pixel[3], pixel[2], pixel[1], pixel[0]);
-        }
-
-        private static void InTemporaryFolder(Action<string> test)
-        {
-            var folder = Path.Combine(Path.GetTempPath(), "LightDarkToggle-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(folder);
-            try
-            {
-                test(folder);
-            }
-            finally
-            {
-                Directory.Delete(folder, recursive: true);
-            }
-        }
-
-        // WPF drawing objects want a single-threaded apartment, and xunit's threads are not one.
-        private static void OnStaThread(Action test)
-        {
-            ExceptionDispatchInfo? failure = null;
-            var thread = new Thread(() =>
-            {
-                try
-                {
-                    test();
-                }
-                catch (Exception e)
-                {
-                    failure = ExceptionDispatchInfo.Capture(e);
-                }
-            });
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            thread.Join();
-            failure?.Throw();
         }
     }
 }
