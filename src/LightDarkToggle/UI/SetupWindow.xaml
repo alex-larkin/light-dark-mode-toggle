@@ -27,6 +27,8 @@
         </Setter>
       </Style>
 
+      <!-- Each control that can be disabled dims itself. Panels do not, so nothing is dimmed twice. -->
+
       <!-- Buttons -->
       <Style x:Key="PushButton" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource CardBrush}" />
@@ -55,6 +57,11 @@
             </ControlTemplate>
           </Setter.Value>
         </Setter>
+        <Style.Triggers>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Opacity" Value="0.4" />
+          </Trigger>
+        </Style.Triggers>
       </Style>
       <Style TargetType="Button" BasedOn="{StaticResource PushButton}" />
       <Style TargetType="ui:HotKeyBox" BasedOn="{StaticResource PushButton}">
@@ -109,6 +116,11 @@
             </ControlTemplate>
           </Setter.Value>
         </Setter>
+        <Style.Triggers>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Opacity" Value="0.4" />
+          </Trigger>
+        </Style.Triggers>
       </Style>
 
       <!-- A check mark, as well as the fill, says what is chosen. -->
@@ -141,6 +153,11 @@
             </ControlTemplate>
           </Setter.Value>
         </Setter>
+        <Style.Triggers>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Opacity" Value="0.4" />
+          </Trigger>
+        </Style.Triggers>
       </Style>
 
       <Style x:Key="ChoiceButton" TargetType="RadioButton">
@@ -170,6 +187,11 @@
             </ControlTemplate>
           </Setter.Value>
         </Setter>
+        <Style.Triggers>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Opacity" Value="0.4" />
+          </Trigger>
+        </Style.Triggers>
       </Style>
 
       <!-- Background is the color; Foreground is black or white, whichever shows on it. -->
@@ -199,6 +221,11 @@
             </ControlTemplate>
           </Setter.Value>
         </Setter>
+        <Style.Triggers>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Opacity" Value="0.4" />
+          </Trigger>
+        </Style.Triggers>
       </Style>
 
       <!-- Scrolling -->

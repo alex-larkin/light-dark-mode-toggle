@@ -502,6 +502,15 @@ namespace LightDarkToggle.Tests
             window.Close();
         });
 
+        [Fact]
+        public void A_window_in_a_test_raises_no_real_screen_reader_events() => Run(English, box =>
+        {
+            var window = Show(Model(box));
+
+            Assert.NotEqual(typeof(SetupWindow), window.Announce.Method.DeclaringType);
+            window.Close();
+        });
+
         // Renewing the Start menu entry, as for new keys, takes several seconds.
         [Theory]
         [InlineData(false)]
@@ -510,7 +519,7 @@ namespace LightDarkToggle.Tests
         {
             Install(box, InstallSandbox.Blue);
             var installer = box.Installer();
-            installer.ShortcutRenewalWait = TimeSpan.FromHours(1);
+            installer.ShortcutRenewalWait = TimeSpan.FromSeconds(3);
             Cursor? during = null;
             Window? opened = null;
             installer.Pause = _ => during = opened!.Cursor;

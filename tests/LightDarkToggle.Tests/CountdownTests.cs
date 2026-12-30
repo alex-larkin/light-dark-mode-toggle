@@ -13,6 +13,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using LightDarkToggle.Core;
 using LightDarkToggle.UI;
@@ -382,8 +383,10 @@ namespace LightDarkToggle.Tests
             Assert.Equal(Text.Get("error_setup_failed"), model.Message);
         });
 
-        [Fact]
-        public void Signing_out_does_not_wait_for_ever_and_then_leaves_the_theme_alone() => Threaded((box, work) =>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Signing_out_does_not_wait_for_ever_and_then_leaves_the_theme_alone(bool tried) => Threaded((box, work) =>
         {
             var gate = work.Gate(box);
             var atOnce = 0;
@@ -393,16 +396,65 @@ namespace LightDarkToggle.Tests
                 return true;
             });
             model.SignOutWorkWait = TimeSpan.FromMilliseconds(50);
-            model.TryIt();
+            if (tried)
+            {
+                model.TryIt();
+            }
+
             model.Primary(_ => { });
             gate.WaitUntilReached();
 
             model.SigningOut();
 
             Assert.Equal(0, atOnce);
-            Assert.NotEmpty(box.Log.Errors);
+            var error = Assert.Single(box.Log.Errors);
+            Assert.Equal(tried, error.Contains("put back"));
             gate.Open();
             work.Finish();
+        });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void A_failure_in_hearing_that_the_work_is_over_loses_nothing(bool fromModel) => Threaded((box, work) =>
+        {
+            var model = work.Model(box, box.Installer());
+            var over = 0;
+            var idle = 0;
+            model.PropertyChanged += (_, e) =>
+            {
+                if (fromModel && e.PropertyName == nameof(SetupViewModel.IsBusy) && !model.IsBusy)
+                {
+                    throw new InvalidOperationException("Fake");
+                }
+            };
+            model.Primary(_ =>
+            {
+                over++;
+                if (!fromModel)
+                {
+                    throw new InvalidOperationException("Fake");
+                }
+            });
+            model.WhenIdle(() => idle++);
+
+            Assert.Throws<InvalidOperationException>(work.Finish);
+
+            Assert.False(model.IsBusy);
+            Assert.Equal(1, over);
+            Assert.Equal(1, idle);
+        });
+
+        // Else a test that fails halfway would leave a foreground thread waiting for an hour.
+        [Fact]
+        public void A_test_that_gives_up_leaves_no_thread_waiting() => Threaded((box, work) =>
+        {
+            var model = work.Model(box, RealPauses(box));
+            model.Primary(_ => { });
+
+            work.Dispose();
+
+            Assert.True(work.Ended);
         });
 
         // As after a fault, when the window cannot be closed and the message loop is ended.
@@ -468,6 +520,15 @@ namespace LightDarkToggle.Tests
                 }
 
                 Assert.False(Part<UniformGrid>(window, "Swatches").IsEnabled);
+                // Disabled controls look it, once each, also inside a panel that is disabled as a whole.
+                var dimmed = button.Opacity;
+                Assert.InRange(dimmed, 0.1, 0.6);
+                var looked = new[] { "Primary", "TryButton", "WindowsColor", "CustomColor", "DarkBox", "Keys", "Uninstall" }
+                    .Select(name => Part<Control>(window, name))
+                    .Append(Part<UniformGrid>(window, "Swatches").Children.OfType<Control>().First())
+                    .ToList();
+                Assert.All(looked, control => Assert.Equal(dimmed, Strength(control), 3));
+                Assert.Equal(1, Strength(text));
                 Click(button);
                 Assert.Equal(1, work.Started);
 
@@ -479,6 +540,7 @@ namespace LightDarkToggle.Tests
                 Assert.Equal(1, announced);
                 Assert.True(button.IsEnabled);
                 Assert.True(Part<Button>(window, "TryButton").IsEnabled);
+                Assert.All(looked, control => Assert.Equal(1, Strength(control)));
                 Assert.True(button.IsKeyboardFocused, "the focus did not come back");
                 Assert.Null(window.Cursor);
                 Assert.False(window.ForceCursor);
@@ -576,6 +638,18 @@ namespace LightDarkToggle.Tests
             Pump();
         }
 
+        // How strongly an element is drawn: its own opacity and that of everything around it.
+        private static double Strength(DependencyObject? element)
+        {
+            var strength = 1.0;
+            for (; element is UIElement part; element = VisualTreeHelper.GetParent(part))
+            {
+                strength *= part.Opacity;
+            }
+
+            return strength;
+        }
+
         private static void Until(Func<bool> condition)
         {
             var time = Stopwatch.StartNew();
@@ -618,6 +692,7 @@ namespace LightDarkToggle.Tests
         {
             private readonly List<Thread> threads = new List<Thread>();
             private readonly List<WorkGate> gates = new List<WorkGate>();
+            private readonly List<Installer> installers = new List<Installer>();
 
             public Action<Action> Post { get; set; } = _ => { };
 
@@ -631,12 +706,16 @@ namespace LightDarkToggle.Tests
             public bool Ended => threads.All(thread => thread.Join(TimeSpan.FromSeconds(1)));
 
             public SetupViewModel Model(
-                InstallSandbox box, Installer installer, Func<Action, bool>? inTurnAtOnce = null) => new SetupViewModel(
-                installer, new Fakes.FakeHotKeyProbe(), box.Paths, box.Windows.Theme, box.Windows.Store, Running,
-                box.Source, box.Log, inTurnAtOnce: inTurnAtOnce, start: action =>
-                {
-                    threads.Add(SetupViewModel.OnOwnThread(action));
-                }, post: action => Post(action));
+                InstallSandbox box, Installer installer, Func<Action, bool>? inTurnAtOnce = null)
+            {
+                installers.Add(installer);
+                return new SetupViewModel(
+                    installer, new Fakes.FakeHotKeyProbe(), box.Paths, box.Windows.Theme, box.Windows.Store, Running,
+                    box.Source, box.Log, inTurnAtOnce: inTurnAtOnce, start: action =>
+                    {
+                        threads.Add(SetupViewModel.OnOwnThread(action));
+                    }, post: action => Post(action));
+            }
 
             public WorkGate Gate(InstallSandbox box, Action? inside = null)
             {
@@ -655,6 +734,8 @@ namespace LightDarkToggle.Tests
             public void Dispose()
             {
                 gates.ForEach(gate => gate.Open());
+                // A test that failed halfway may have left a wait of an hour.
+                installers.ForEach(installer => installer.Hurry());
                 threads.ForEach(thread => thread.Join(Patience));
             }
         }

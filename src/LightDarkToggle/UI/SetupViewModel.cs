@@ -386,7 +386,9 @@ namespace LightDarkToggle.UI
                 installer.Hurry();
                 if (!workOver.Wait(SignOutWorkWait))
                 {
-                    log.Error("The work did not end in time, so what was tried was not put back.");
+                    log.Error(trial.IsActive
+                        ? "The work did not end in time, so what was tried was not put back."
+                        : "The work did not end in time.");
                     return;
                 }
             }
@@ -506,13 +508,25 @@ namespace LightDarkToggle.UI
             }
             finally
             {
-                // Whatever went wrong above, or the window could never be used or closed again.
-                IsBusy = false;
-                over(done);
-
-                var waiting = whenIdle;
-                whenIdle = null;
-                waiting?.Invoke();
+                // Whatever goes wrong above or in hearing of it, or the window could never be used or closed
+                // again, and a fault message or a close that was asked for would be lost.
+                try
+                {
+                    IsBusy = false;
+                }
+                finally
+                {
+                    try
+                    {
+                        over(done);
+                    }
+                    finally
+                    {
+                        var waiting = whenIdle;
+                        whenIdle = null;
+                        waiting?.Invoke();
+                    }
+                }
             }
         }
 

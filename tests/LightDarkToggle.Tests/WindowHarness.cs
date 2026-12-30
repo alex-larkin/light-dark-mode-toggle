@@ -69,6 +69,8 @@ namespace LightDarkToggle.Tests
                 StartUninstall = () => false,
                 PickCustomColor = _ => null,
                 StartProgram = _ => { },
+                // No real UI Automation events. A test about announcing sets its own.
+                Announce = _ => { },
             };
             window.Show();
             Pump();

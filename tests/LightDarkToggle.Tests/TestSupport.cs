@@ -27,7 +27,8 @@ namespace LightDarkToggle.Tests
         }
 
         // WPF drawing objects and shell links want a single-threaded apartment, and xunit's threads are not one.
-        public static void OnStaThread(Action test)
+        // A test that hangs fails, and so says which it is; the stuck thread does not keep the process alive.
+        public static void OnStaThread(Action test, TimeSpan? patience = null)
         {
             ExceptionDispatchInfo? failure = null;
             var thread = new Thread(() =>
@@ -42,8 +43,15 @@ namespace LightDarkToggle.Tests
                 }
             });
             thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground = true;
             thread.Start();
-            thread.Join();
+            var limit = patience ?? TimeSpan.FromSeconds(60);
+            if (!thread.Join(limit))
+            {
+                throw new TimeoutException(
+                    $"The test did not end within {limit.TotalSeconds} s on its STA thread.");
+            }
+
             failure?.Throw();
         }
     }
