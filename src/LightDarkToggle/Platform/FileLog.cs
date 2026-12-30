@@ -15,6 +15,9 @@ namespace LightDarkToggle.Platform
 
         private readonly string? path;
 
+        // The window and its working thread may log at the same time.
+        private readonly object gate = new object();
+
         private FileLog(string? path) => this.path = path;
 
         public static FileLog ForCurrentUser() => At(InstallPaths.LogPathForCurrentUser);
@@ -42,14 +45,17 @@ namespace LightDarkToggle.Platform
 
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                var file = new FileInfo(path);
-                if (file.Exists && file.Length > MaximumBytes)
+                lock (gate)
                 {
-                    file.Delete();
-                }
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    var file = new FileInfo(path);
+                    if (file.Exists && file.Length > MaximumBytes)
+                    {
+                        file.Delete();
+                    }
 
-                File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message} {e}{Environment.NewLine}");
+                    File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message} {e}{Environment.NewLine}");
+                }
             }
             catch (Exception)
             {

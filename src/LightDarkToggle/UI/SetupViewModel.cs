@@ -7,13 +7,19 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using LightDarkToggle.Core;
 
 namespace LightDarkToggle.UI
 {
     /// <summary>
     /// What the setup window shows and does: the choices, "Try it", Install, Save or Update, and messages.
-    /// Use it from one single-threaded apartment thread.
+    /// Use it from one single-threaded apartment thread, the window's.
+    /// <para>
+    /// Install, Save and Update take seconds, so their work runs on a thread of its own. While
+    /// <see cref="IsBusy"/>, the theme, the trial and the installer belong to that thread: nothing here
+    /// uses them, except to hurry the installer and, once the thread is done, to put back what was tried.
+    /// </para>
     /// </summary>
     public sealed class SetupViewModel : INotifyPropertyChanged
     {
@@ -40,8 +46,16 @@ namespace LightDarkToggle.UI
         private readonly Func<Action, bool> inTurn;
         private readonly Func<Action, bool> inTurnAtOnce;
 
-        // True while Install, Save or Update runs.
-        private bool applying;
+        private readonly Action<Action> start;
+        private readonly Action<Action> post;
+
+        // Set unless the work of Install, Save or Update is running.
+        private readonly ManualResetEventSlim workOver = new ManualResetEventSlim(true);
+
+        // Until the window's thread has taken in how the work went, which is after workOver.
+        private bool isBusy;
+        private int? secondsLeft;
+        private Action? whenIdle;
 
         private bool isInstalled;
         private bool isUpdate;
@@ -71,10 +85,17 @@ namespace LightDarkToggle.UI
         /// <param name="inTurnAtOnce">
         /// The same, for signing out, which must not be held up. The default is <paramref name="inTurn"/>.
         /// </param>
+        /// <param name="start">
+        /// Runs the work of Install, Save or Update, as <see cref="OnOwnThread"/> does. The default runs it
+        /// at once.
+        /// </param>
+        /// <param name="post">
+        /// Has the window's thread run an action later, without waiting for it. The default runs it at once.
+        /// </param>
         public SetupViewModel(
             Installer installer, IHotKeyProbe probe, InstallPaths paths, WindowsTheme theme, OriginalThemeStore store,
             Version running, string sourceExe, ILog log, Func<Action, bool>? inTurn = null,
-            Func<Action, bool>? inTurnAtOnce = null)
+            Func<Action, bool>? inTurnAtOnce = null, Action<Action>? start = null, Action<Action>? post = null)
         {
             this.installer = installer;
             this.probe = probe;
@@ -90,6 +111,9 @@ namespace LightDarkToggle.UI
                 return true;
             });
             this.inTurnAtOnce = inTurnAtOnce ?? this.inTurn;
+            this.start = start ?? (action => action());
+            this.post = post ?? (action => action());
+            installer.Countdown = left => this.post(() => ShowTimeLeft(left));
 
             var state = installer.State(running);
             isInstalled = state != InstallState.NotInstalled;
@@ -112,7 +136,20 @@ namespace LightDarkToggle.UI
         public bool IsInstalled => isInstalled;
 
         /// <summary>The Windows mode now, which the window follows.</summary>
-        public bool IsWindowsDark => theme.IsDark;
+        public bool IsWindowsDark => theme.IsDarkNow;
+
+        /// <summary>True while Install, Save or Update is at work, when nothing else can be started.</summary>
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set => Set(ref isBusy, value);
+        }
+
+        /// <summary>How much longer the shortcut keys can take to set up; null when not waiting for them.</summary>
+        public string? Countdown => secondsLeft is int seconds ? Text.Get("message_setting_up_keys", seconds) : null;
+
+        /// <summary>How long signing out waits for the work to end.</summary>
+        public TimeSpan SignOutWorkWait { get; set; } = TimeSpan.FromSeconds(4);
 
         public string SettingsPath => paths.SettingsPath;
 
@@ -205,6 +242,11 @@ namespace LightDarkToggle.UI
 
         public void SetHotKey(HotKey key)
         {
+            if (isBusy)
+            {
+                return;
+            }
+
             hotKey = key;
             Raise(nameof(HotKey));
             Raise(nameof(HotKeyText));
@@ -221,6 +263,11 @@ namespace LightDarkToggle.UI
         /// <summary>Switches the mode for real, with the choices on screen. Never throws.</summary>
         public void TryIt()
         {
+            if (isBusy)
+            {
+                return;
+            }
+
             try
             {
                 var ran = inTurn(() => trial.Toggle(Choices()));
@@ -234,40 +281,78 @@ namespace LightDarkToggle.UI
         }
 
         /// <summary>
-        /// Installs, saves or updates, as <see cref="PrimaryButtonId"/> says, without switching the mode.
-        /// False, with a <see cref="Message"/>, if it did not. Never throws.
+        /// A thread for the work of Install, Save or Update: single-threaded apartment, for the shortcut
+        /// objects, and not a background thread, so that the process does not end halfway through it.
         /// </summary>
-        public bool Primary()
+        public static Thread OnOwnThread(Action work)
         {
+            var thread = new Thread(() => work());
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            return thread;
+        }
+
+        /// <summary>
+        /// Installs, saves or updates, as <see cref="PrimaryButtonId"/> says, without switching the mode.
+        /// <paramref name="over"/> is told, on the window's thread, whether it did; if not, there is a
+        /// <see cref="Message"/>. Does nothing while <see cref="IsBusy"/>. Never throws.
+        /// </summary>
+        public void Primary(Action<bool> over)
+        {
+            if (isBusy)
+            {
+                over(false);
+                return;
+            }
+
             SetNotice(null);
             if (!CheckKeys())
             {
-                return false;
+                over(false);
+                return;
             }
 
+            // Everything the working thread needs from the choices, taken here.
+            var choices = Choices();
+            var keys = hotKey;
+            var installed = isInstalled;
+            var update = isUpdate;
+
+            installer.Unhurry();
+            workOver.Reset();
             try
             {
-                if (!inTurn(Apply))
-                {
-                    SetNotice(Text.Get("error_setup_failed"));
-                    return false;
-                }
-            }
-            catch (InstallException e)
-            {
-                log.Error("Could not finish setting up.", e);
-                SetNotice(Text.Get(e.StringId));
-                return false;
+                IsBusy = true;
+                start(() => Work(choices, keys, installed, update, over));
             }
             catch (Exception e)
             {
-                log.Error("Could not finish setting up.", e);
-                SetNotice(Text.Get("error_setup_failed"));
-                return false;
+                workOver.Set();
+                Done(ran: false, e, null, over);
             }
+        }
 
-            ShowInstalled();
-            return true;
+        /// <summary>
+        /// The same, for work that is done at once, as by default. True if it installed, saved or updated.
+        /// </summary>
+        public bool Primary()
+        {
+            var done = false;
+            Primary(ok => done = ok);
+            return done;
+        }
+
+        /// <summary>Runs an action now, or if <see cref="IsBusy"/>, once the work is over.</summary>
+        public void WhenIdle(Action action)
+        {
+            if (isBusy)
+            {
+                whenIdle += action;
+            }
+            else
+            {
+                action();
+            }
         }
 
         /// <summary>Logs something unexpected that stopped one action, and says so in <see cref="Message"/>.</summary>
@@ -278,20 +363,36 @@ namespace LightDarkToggle.UI
             SetNotice(argument == null ? Text.Get(stringId) : Text.Get(stringId, argument));
         }
 
-        /// <summary>Puts back what "Try it" changed, unless it has been installed or saved since. Never throws.</summary>
-        public void Closing() => PutBack(inTurn);
+        /// <summary>
+        /// Puts back what "Try it" changed, unless it has been installed or saved since. While
+        /// <see cref="IsBusy"/>, it first waits for the work to end. Never throws.
+        /// </summary>
+        public void Closing()
+        {
+            // The window stays open during the work, so this is for when it cannot be kept.
+            workOver.Wait();
+            PutBack(inTurn);
+        }
 
         /// <summary>
-        /// The same as <see cref="Closing"/>, for when Windows is signing out or shutting down. Never
-        /// throws.
+        /// The same as <see cref="Closing"/>, for when Windows is signing out or shutting down, which waits
+        /// for this. Work under way is hurried, and waited for only so long. Never throws.
         /// </summary>
         public void SigningOut()
         {
-            // What is being installed is kept; putting back what was tried would undo part of it.
-            if (!applying)
+            if (isBusy)
             {
-                PutBack(inTurnAtOnce);
+                // Not rolled back. The working thread never waits for this one, so this cannot deadlock.
+                installer.Hurry();
+                if (!workOver.Wait(SignOutWorkWait))
+                {
+                    log.Error("The work did not end in time, so what was tried was not put back.");
+                    return;
+                }
             }
+
+            // If the work succeeded, it has ended the trial, and this does nothing.
+            PutBack(inTurnAtOnce);
         }
 
         private void PutBack(Func<Action, bool> turn)
@@ -319,33 +420,53 @@ namespace LightDarkToggle.UI
 
         private Settings Choices() => new Settings(chosenColor, useInDark, useInLight);
 
-        // Install, Save or Update, run in turn.
-        private void Apply() => theme.AsOneChange(SetUp);
+        // On the working thread. It only posts to the window's thread, which may be waiting for it.
+        private void Work(Settings choices, HotKey keys, bool installed, bool update, Action<bool> over)
+        {
+            var ran = false;
+            Exception? failure = null;
+            Rgb? color = null;
+            try
+            {
+                ran = inTurn(() => theme.AsOneChange(() => color = SetUp(choices, keys, installed, update)));
+            }
+            catch (Exception e)
+            {
+                failure = e;
+            }
+            finally
+            {
+                workOver.Set();
+            }
 
-        private void SetUp()
+            post(() => Done(ran, failure, color, over));
+        }
+
+        // Returns the Windows color afterwards, or null if it could not be read.
+        private Rgb? SetUp(Settings choices, HotKey keys, bool installed, bool update)
         {
             var tried = trial.IsActive;
-            applying = true;
+            Rgb? color;
             try
             {
                 // The installer puts the tried colors back just before its own theme writes, so that a tried
                 // color is not taken for one chosen in Windows. No earlier: writing them keeps Explorer too
                 // busy to renew the Start menu entry.
-                if (!isInstalled)
+                if (!installed)
                 {
-                    installer.Install(sourceExe, Choices(), hotKey, trial.RestoreColors);
+                    installer.Install(sourceExe, choices, keys, trial.RestoreColors);
                 }
-                else if (isUpdate)
+                else if (update)
                 {
-                    installer.Update(sourceExe, Choices(), hotKey, trial.RestoreColors);
+                    installer.Update(sourceExe, choices, keys, trial.RestoreColors);
                 }
                 else
                 {
-                    installer.Save(Choices(), hotKey, trial.RestoreColors);
+                    installer.Save(choices, keys, trial.RestoreColors);
                 }
 
                 // Read here, while what was just written can still be told apart from what Windows shows.
-                ReadWindowsColor();
+                color = ReadWindowsColor();
             }
             catch (Exception)
             {
@@ -354,12 +475,55 @@ namespace LightDarkToggle.UI
                     theme.Announce();
                 }
 
-                applying = false;
                 throw;
             }
 
             trial.Keep();
-            applying = false;
+            return color;
+        }
+
+        // Back on the window's thread.
+        private void Done(bool ran, Exception? failure, Rgb? color, Action<bool> over)
+        {
+            var done = failure == null && ran;
+            try
+            {
+                ShowTimeLeft(null);
+                if (done)
+                {
+                    windowsColor = color ?? windowsColor;
+                    ShowInstalled();
+                }
+                else
+                {
+                    if (failure != null)
+                    {
+                        log.Error("Could not finish setting up.", failure);
+                    }
+
+                    SetNotice(Text.Get((failure as InstallException)?.StringId ?? "error_setup_failed"));
+                }
+            }
+            finally
+            {
+                // Whatever went wrong above, or the window could never be used or closed again.
+                IsBusy = false;
+                over(done);
+
+                var waiting = whenIdle;
+                whenIdle = null;
+                waiting?.Invoke();
+            }
+        }
+
+        private void ShowTimeLeft(TimeSpan? left)
+        {
+            var seconds = left is TimeSpan time ? (int)Math.Ceiling(time.TotalSeconds) : (int?)null;
+            if (secondsLeft != seconds)
+            {
+                secondsLeft = seconds;
+                Raise(nameof(Countdown));
+            }
         }
 
         private void ShowInstalled()
@@ -378,15 +542,16 @@ namespace LightDarkToggle.UI
         }
 
         // The install has happened by now, so a problem here must not be reported as its failure.
-        private void ReadWindowsColor()
+        private Rgb? ReadWindowsColor()
         {
             try
             {
-                windowsColor = WindowsColor();
+                return WindowsColor();
             }
             catch (Exception e)
             {
                 log.Error("Could not read the accent color.", e);
+                return null;
             }
         }
 

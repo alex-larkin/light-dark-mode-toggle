@@ -531,7 +531,7 @@ namespace LightDarkToggle.Tests
             Assert.NotEqual(InstallState.NotInstalled, box.Installer().State(Running));
         });
 
-        // Update waits on the window's thread, so only runs with no window wait longer.
+        // Someone is watching an update in the window, so only runs with no window wait longer.
         [Fact]
         public void The_wait_for_a_file_in_use_is_short_unless_raised() => Run(box =>
         {
@@ -978,12 +978,28 @@ namespace LightDarkToggle.Tests
             return asked;
         }
 
-        // Records each wait, in whole seconds, and each run of theme writes.
+        // Records each wait, in whole seconds, and each run of theme writes. A wait that the window counts
+        // down is done in parts, which are added up here.
         internal static Installer Watched(InstallSandbox box, List<string> steps)
         {
-            var installer = Timed(box, pause => steps.Add(
-                $"wait {Math.Round(pause.TotalSeconds)} " +
-                (File.Exists(box.Paths.ToggleShortcut) ? "with entry" : "without entry")));
+            var total = TimeSpan.Zero;
+            var installer = Timed(box, pause =>
+            {
+                var where = File.Exists(box.Paths.ToggleShortcut) ? "with entry" : "without entry";
+                var last = steps.LastOrDefault();
+                if (last != null && last.StartsWith("wait", StringComparison.Ordinal)
+                    && last.EndsWith(where, StringComparison.Ordinal))
+                {
+                    steps.RemoveAt(steps.Count - 1);
+                }
+                else
+                {
+                    total = TimeSpan.Zero;
+                }
+
+                total += pause;
+                steps.Add($"wait {Math.Round(total.TotalSeconds)} {where}");
+            });
             installer.ShortcutRenewalWait = TimeSpan.FromMinutes(1);
             box.Windows.Registry.Writing = (key, name) =>
             {

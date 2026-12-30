@@ -63,6 +63,7 @@ namespace LightDarkToggle.Core
         private static readonly string[] Guides = { "guide-eng.pdf", "guide-spa.pdf" };
 
         private static readonly TimeSpan RetryPause = TimeSpan.FromMilliseconds(250);
+        private static readonly TimeSpan CountdownStep = TimeSpan.FromSeconds(1);
 
         private readonly InstallPaths paths;
         private readonly IRegistry registry;
@@ -77,6 +78,9 @@ namespace LightDarkToggle.Core
         // Since the Start menu entry was last deleted here (null if it was not), and the keys it had.
         private Stopwatch? sinceEntryDeleted;
         private HotKey? deletedKeys;
+
+        // Set while there is no time to wait. It may be set from another thread than the one that waits.
+        private readonly ManualResetEventSlim hurried = new ManualResetEventSlim();
 
         /// <param name="probe">Asked only whether Windows has let go of a deleted entry's keys.</param>
         /// <param name="version">The version of the running app.</param>
@@ -93,10 +97,11 @@ namespace LightDarkToggle.Core
             applier = new AccentApplier(theme, store);
             this.version = ThreeParts(version);
             this.log = log;
+            Pause = time => hurried.Wait(time);
         }
 
         /// <summary>
-        /// The <see cref="LockedFileWait"/> for a run with no window to freeze. A shortcut press keeps the
+        /// The <see cref="LockedFileWait"/> for a run with no window, and so no one watching it. A shortcut press keeps the
         /// exe in use while it waits its turn (up to 10 s) and then announces (over 9 s on one PC), with
         /// nothing on screen to close.
         /// </summary>
@@ -124,8 +129,26 @@ namespace LightDarkToggle.Core
         /// </summary>
         public TimeSpan ShortcutSettleWait { get; set; } = TimeSpan.FromSeconds(2);
 
-        /// <summary>Does all the waiting for the entry. Tests look around here, without waiting.</summary>
-        public Action<TimeSpan> Pause { get; set; } = Thread.Sleep;
+        /// <summary>
+        /// Does all the waiting for the entry; as made, it ends at once on <see cref="Hurry"/>. Tests look
+        /// around here, without waiting.
+        /// </summary>
+        public Action<TimeSpan> Pause { get; set; }
+
+        /// <summary>
+        /// Told the longest the waiting for the entry can still take, and null once it is over. It is
+        /// called on the thread that waits, and must not wait for another. With it set, the waiting is done
+        /// a second at a time or less.
+        /// </summary>
+        public Action<TimeSpan?>? Countdown { get; set; }
+
+        /// <summary>
+        /// Skips the rest of the waits for the entry, also in a rollback, until <see cref="Unhurry"/>. For
+        /// signing out, after which Windows registers the keys anew. May be called from any thread.
+        /// </summary>
+        public void Hurry() => hurried.Set();
+
+        public void Unhurry() => hurried.Reset();
 
         /// <summary>
         /// Runs once the new exe is written beside the old one, with its path, before it is swapped in. Tests
@@ -421,12 +444,19 @@ namespace LightDarkToggle.Core
 
         private void CreateEntry(Shortcut entry)
         {
-            WaitForWindows();
-            Directory.CreateDirectory(Path.GetDirectoryName(entry.Path)!);
-            shortcuts.Write(entry);
-            RememberKeys(null);
-            LetKeysSettle();
-            ForgetDeletion();
+            try
+            {
+                WaitForWindows();
+                Directory.CreateDirectory(Path.GetDirectoryName(entry.Path)!);
+                shortcuts.Write(entry);
+                RememberKeys(null);
+                LetKeysSettle();
+                ForgetDeletion();
+            }
+            finally
+            {
+                Countdown?.Invoke(null);
+            }
         }
 
         // Its keys have to work again, so it is renewed the same way. The theme has been put back by now,
@@ -442,15 +472,22 @@ namespace LightDarkToggle.Core
 
             RememberKeys(before?.HotKey);
             DeleteEntry();
-            WaitForWindows();
-            if (before == null || !BestEffort("write the old Start menu entry", () => shortcuts.Write(before)))
+            try
             {
-                FileSwap.Replace(path, stream => stream.Write(bytes, 0, bytes.Length));
-            }
+                WaitForWindows();
+                if (before == null || !BestEffort("write the old Start menu entry", () => shortcuts.Write(before)))
+                {
+                    FileSwap.Replace(path, stream => stream.Write(bytes, 0, bytes.Length));
+                }
 
-            RememberKeys(null);
-            LetKeysSettle();
-            ForgetDeletion();
+                RememberKeys(null);
+                LetKeysSettle();
+                ForgetDeletion();
+            }
+            finally
+            {
+                Countdown?.Invoke(null);
+            }
         }
 
         private void DeleteEntry()
@@ -483,7 +520,10 @@ namespace LightDarkToggle.Core
             var waited = sinceEntryDeleted.Elapsed;
             if (waited < ShortcutRenewalWait)
             {
-                Pause(ShortcutRenewalWait - waited);
+                var more = deletedKeys != null && KeysReleaseLimit > ShortcutRenewalWait
+                    ? KeysReleaseLimit - ShortcutRenewalWait
+                    : TimeSpan.Zero;
+                Wait(ShortcutRenewalWait - waited, then: more + ShortcutSettleWait);
                 waited = ShortcutRenewalWait;
             }
 
@@ -497,7 +537,7 @@ namespace LightDarkToggle.Core
         {
             try
             {
-                while (probe.IsRegisteredElsewhere(keys))
+                while (!hurried.IsSet && probe.IsRegisteredElsewhere(keys))
                 {
                     var left = KeysReleaseLimit - waited;
                     if (left <= TimeSpan.Zero)
@@ -508,7 +548,7 @@ namespace LightDarkToggle.Core
                     }
 
                     var step = left < RetryPause ? left : RetryPause;
-                    Pause(step);
+                    Wait(step, then: left - step + ShortcutSettleWait);
 
                     // Counted, so that the limit holds even where Pause does not really wait.
                     waited += step;
@@ -522,18 +562,22 @@ namespace LightDarkToggle.Core
             {
                 // Waiting longer costs only time; creating the entry too soon can cost the keys.
                 log.Error("Could not ask about the old shortcut keys.", e);
-                if (KeysReleaseLimit > waited)
-                {
-                    Pause(KeysReleaseLimit - waited);
-                }
+                Wait(KeysReleaseLimit - waited, then: ShortcutSettleWait);
             }
         }
 
-        private void LetKeysSettle()
+        private void LetKeysSettle() => Wait(ShortcutSettleWait, then: TimeSpan.Zero);
+
+        // All the waiting for the entry. then is the longest that can follow this wait.
+        private void Wait(TimeSpan time, TimeSpan then)
         {
-            if (ShortcutSettleWait > TimeSpan.Zero)
+            while (time > TimeSpan.Zero && !hurried.IsSet)
             {
-                Pause(ShortcutSettleWait);
+                // Short enough, when someone is counting, for the count to move every second.
+                var step = Countdown != null && time > CountdownStep ? CountdownStep : time;
+                Countdown?.Invoke(time + then);
+                Pause(step);
+                time -= step;
             }
         }
 

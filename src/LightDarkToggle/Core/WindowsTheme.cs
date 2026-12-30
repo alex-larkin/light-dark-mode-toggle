@@ -40,6 +40,13 @@ namespace LightDarkToggle.Core
         /// <summary>Follows the apps setting; a missing value means light.</summary>
         public bool IsDark => Number(ThemeKeys.AppsUseLightTheme) == 0;
 
+        /// <summary>
+        /// <see cref="IsDark"/> as the registry has it, whatever a change in progress has written. For the
+        /// window's thread, which may ask while another thread changes the theme.
+        /// </summary>
+        public bool IsDarkNow => registry.Get(ThemeKeys.AppsUseLightTheme.Key, ThemeKeys.AppsUseLightTheme.Name)
+            ?.AsNumber() == 0;
+
         /// <summary>The accent on title bars; null if Windows has not stored one.</summary>
         public Rgb? Accent => Color(ThemeKeys.AccentColor);
 

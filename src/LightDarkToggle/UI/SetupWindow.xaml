@@ -395,6 +395,8 @@
             VerticalAlignment="Center" />
         <Button x:Name="Guide" Grid.Column="1" Content="{ui:Text button_guide}" FontSize="13" Margin="12,0,0,0" />
       </Grid>
+      <TextBlock x:Name="Countdown" Margin="20,0,20,8" FontWeight="SemiBold" TextWrapping="Wrap"
+          Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
       <TextBlock x:Name="Notice" Text="{ui:Text label_changes_notice}" Style="{StaticResource Dim}" Margin="20,0" />
       <Grid x:Name="Buttons" Margin="20,12,20,16">
         <Grid.ColumnDefinitions>

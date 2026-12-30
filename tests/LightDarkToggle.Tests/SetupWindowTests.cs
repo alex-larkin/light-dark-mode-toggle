@@ -502,7 +502,7 @@ namespace LightDarkToggle.Tests
             window.Close();
         });
 
-        // Renewing the Start menu entry, as for new keys, blocks the window for several seconds.
+        // Renewing the Start menu entry, as for new keys, takes several seconds.
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -512,11 +512,13 @@ namespace LightDarkToggle.Tests
             var installer = box.Installer();
             installer.ShortcutRenewalWait = TimeSpan.FromHours(1);
             Cursor? during = null;
-            installer.Pause = _ => during = Mouse.OverrideCursor;
+            Window? opened = null;
+            installer.Pause = _ => during = opened!.Cursor;
             var model = new SetupViewModel(
                 installer, new FakeHotKeyProbe(), box.Paths, box.Windows.Theme, box.Windows.Store,
                 InstallSandbox.Running, box.Source, box.Log);
             var window = Show(model);
+            opened = window;
             Assert.True(HotKey.TryCreate(true, true, false, 'J', out var keys));
             model.SetHotKey(keys);
             box.Shortcuts.Reset(failingWrite: fails ? 1 : 0);
@@ -524,7 +526,7 @@ namespace LightDarkToggle.Tests
             Click(Part<Button>(window, "Primary"));
 
             Assert.Equal(Cursors.Wait, during);
-            Assert.Null(Mouse.OverrideCursor);
+            Assert.Null(window.Cursor);
             window.Close();
         });
 

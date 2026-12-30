@@ -46,6 +46,10 @@ strings:
     context: "Windows says a running program has already taken the chosen shortcut keys. {0} is the keys."
     eng: "Another program already uses {0}. Choose other keys."
     spa: "Otro programa ya usa {0}. Elija otras teclas."
+  message_setting_up_keys:
+    context: "Shown by the main button while the app waits for Windows before it can set up the shortcut keys. {0} is the longest number of seconds that can be left; it counts down."
+    eng: "Setting up the shortcut keys. Time left: up to {0} s."
+    spa: "Configurando las teclas del atajo. Tiempo restante: {0} s como máximo."
   error_setup_failed:
     context: "Install, Save or Update failed. Do not translate the folder or file name."
     eng: "Light Dark Toggle could not finish. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."

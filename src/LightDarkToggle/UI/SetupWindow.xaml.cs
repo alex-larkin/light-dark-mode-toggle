@@ -35,6 +35,10 @@ namespace LightDarkToggle.UI
         private Rgb? drawnColor;
         private string? shownMessage;
         private string? shownKeyNote;
+        private bool countdownSaid;
+
+        // Asked to close during the work, so it closes once that has succeeded.
+        private bool closeWhenDone;
         private double? workAreaHeight;
 
         // True while the choices are being set from the model, so that this is not taken for a click.
@@ -75,7 +79,18 @@ namespace LightDarkToggle.UI
             MessageScroller.ScrollChanged += (_, __) => TabStopWhenScrollable(MessageScroller);
 
             model.PropertyChanged += OnModelChanged;
-            Closing += (_, __) => model.Closing();
+            Closing += (_, e) =>
+            {
+                if (model.IsBusy)
+                {
+                    e.Cancel = true;
+                    closeWhenDone = true;
+                }
+                else
+                {
+                    model.Closing();
+                }
+            };
             SourceInitialized += (_, __) =>
             {
                 LimitHeight();
@@ -241,6 +256,31 @@ namespace LightDarkToggle.UI
             AnnounceKeyNote();
 
             RefreshMessage();
+            RefreshWork();
+        }
+
+        // While Install, Save or Update is at work, nothing that changes something can be used.
+        private void RefreshWork()
+        {
+            var busy = model.IsBusy;
+            FullPanel.IsEnabled = TryButton.IsEnabled = Primary.IsEnabled = !busy;
+            // Over this window only, and also over its text boxes and links.
+            Cursor = busy ? Cursors.Wait : null;
+            ForceCursor = busy;
+
+            var left = model.Countdown;
+            Countdown.Text = left ?? "";
+            Show(Countdown, left != null);
+            if (!busy)
+            {
+                countdownSaid = false;
+            }
+            else if (left != null && !countdownSaid)
+            {
+                // Once, not every second.
+                countdownSaid = true;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => Announce(Countdown)));
+            }
         }
 
         // Signing out or shutting down does not close the window, so what was tried is put back here. The
@@ -340,25 +380,36 @@ namespace LightDarkToggle.UI
             }));
         }
 
-        // Renewing the Start menu entry holds this thread for up to about 22 seconds, and as long again if
-        // the changes then have to be undone.
         private void RunPrimary()
         {
-            var said = shownMessage;
-            var done = false;
-            Mouse.OverrideCursor = Cursors.Wait;
-            try
+            // The button is disabled then, so only code can get here.
+            if (model.IsBusy)
             {
-                done = model.Primary();
-            }
-            finally
-            {
-                Mouse.OverrideCursor = null;
+                return;
             }
 
+            var said = shownMessage;
+            var focused = Keyboard.FocusedElement;
+            model.Primary(done => PrimaryOver(done, said, focused));
+        }
+
+        private void PrimaryOver(bool done, string? said, IInputElement? focused)
+        {
+            var close = closeWhenDone;
+            closeWhenDone = false;
             if (!done && model.KeysAreTaken())
             {
                 ShowKeys(said);
+            }
+            else if (focused is UIElement { IsVisible: true } element)
+            {
+                // Disabling it moved the focus away.
+                element.Focus();
+            }
+
+            if (close && done)
+            {
+                Close();
             }
         }
 

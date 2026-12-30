@@ -607,6 +607,8 @@ namespace LightDarkToggle.Tests
         public void Signing_out_during_an_install_leaves_the_install_alone() => Run(box =>
         {
             var model = Model(box);
+            // The work runs on this thread here, so there is nothing to wait for.
+            model.SignOutWorkWait = TimeSpan.Zero;
             model.PickColor(BlueColor);
             model.TryIt();
             box.Windows.Registry.Writing = (key, name) =>

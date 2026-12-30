@@ -152,20 +152,28 @@ namespace LightDarkToggle
         private static int ShowSetup(
             ILog log, InstallPaths paths, IRegistry registry, WindowsTheme theme, Turn turn, Installer installer)
         {
+            var dispatcher = Dispatcher.CurrentDispatcher;
             var model = new SetupViewModel(
                 installer, HotKeyProbe.ForCurrentUser(), paths, theme, new OriginalThemeStore(registry),
                 RunningVersion, RunningExe, log, action => turn.Run(action, TurnWait),
-                action => turn.Run(action, SignOutWait));
+                action => turn.Run(action, SignOutWait), work => SetupViewModel.OnOwnThread(work),
+                action => dispatcher.BeginInvoke(action));
             var window = new SetupWindow(model) { StartUninstall = () => HandOffUninstall(log, quiet: false) };
             window.SourceInitialized += (_, __) =>
                 SingleWindow.Mark(new WindowInteropHelper(window).Handle, WindowMarker);
-            window.Closing += (_, __) =>
-                SingleWindow.Unmark(new WindowInteropHelper(window).Handle, WindowMarker);
+            window.Closing += (_, e) =>
+            {
+                // The window stays, and keeps its mark, while it is at work.
+                if (!e.Cancel)
+                {
+                    SingleWindow.Unmark(new WindowInteropHelper(window).Handle, WindowMarker);
+                }
+            };
 
-            var dispatcher = Dispatcher.CurrentDispatcher;
             var fault = new WindowFault(
                 log,
-                later: action => dispatcher.BeginInvoke(action),
+                // Not while the work holds the toggle mutex, as the message would then be shown during it.
+                later: action => model.WhenIdle(() => dispatcher.BeginInvoke(action)),
                 // With no handle left, as when the window has closed, the box stands alone.
                 tell: () => Show(Text.Get("error_window_failed"), ErrorIcon, new WindowInteropHelper(window).Handle),
                 close: window.Close,
