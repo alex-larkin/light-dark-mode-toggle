@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Written by Claude (Claude Opus 5.6) on 29 Dec, 2026, for Alex Larkin.
+  Copyright © 2026 SIL Global
+  SPDX-License-Identifier: MIT
+
+  The app's icon as a drawing, for exporting it at any size from 32 pixels up. The app does not read this
+  file: app.ico is drawn by UI/IconWriter.cs, which also has simpler designs for 16, 20 and 24 pixels.
+  Change both if the design changes.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 100 100">
+  <title>Light Dark Toggle</title>
+  <defs>
+    <clipPath id="lower-left"><path d="M0 0 L0 100 L100 100 Z"/></clipPath>
+    <clipPath id="upper-right"><path d="M0 0 L100 0 L100 100 Z"/></clipPath>
+    <!-- Eight rays, turned so that the diagonal passes between them. -->
+    <g id="sun">
+      <circle cx="50" cy="50" r="16" stroke="none"/>
+      <g stroke-width="7" stroke-linecap="round">
+        <path d="M50 19 V29" transform="rotate(22.5 50 50)"/>
+        <path d="M50 19 V29" transform="rotate(67.5 50 50)"/>
+        <path d="M50 19 V29" transform="rotate(112.5 50 50)"/>
+        <path d="M50 19 V29" transform="rotate(157.5 50 50)"/>
+        <path d="M50 19 V29" transform="rotate(202.5 50 50)"/>
+        <path d="M50 19 V29" transform="rotate(247.5 50 50)"/>
+        <path d="M50 19 V29" transform="rotate(292.5 50 50)"/>
+        <path d="M50 19 V29" transform="rotate(337.5 50 50)"/>
+      </g>
+    </g>
+  </defs>
+  <rect id="white-ring-and-background" x="9" y="9" width="82" height="82" rx="15" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5"/>
+  <g id="dark-half" clip-path="url(#lower-left)">
+    <rect x="11.5" y="11.5" width="77" height="77" rx="12" fill="#000000"/>
+    <use xlink:href="#sun" fill="#FFFFFF" stroke="#FFFFFF"/>
+  </g>
+  <g id="light-half" clip-path="url(#upper-right)">
+    <use xlink:href="#sun" fill="#000000" stroke="#000000"/>
+  </g>
+  <rect id="black-border" x="4.5" y="4.5" width="91" height="91" rx="20" fill="none" stroke="#000000" stroke-width="5"/>
+</svg>
