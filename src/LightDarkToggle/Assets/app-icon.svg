@@ -5,7 +5,7 @@
   SPDX-License-Identifier: MIT
 
   The app's icon as a drawing, for exporting it at any size from 32 pixels up. The app does not read this
-  file: app.ico is drawn by UI/IconWriter.cs, which also has simpler designs for 16, 20 and 24 pixels.
+  file: app.ico is drawn by UI/IconWriter.cs. For 16, 20 and 24 pixels, use app-icon-16.svg and so on.
   Change both if the design changes.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 100 100">
