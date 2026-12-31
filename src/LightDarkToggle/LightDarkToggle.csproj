@@ -8,13 +8,16 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
+    <!-- The exe is named after the product. The project, namespaces and folders keep the shorter name. -->
+    <AssemblyName>LightDarkModeToggle</AssemblyName>
+    <RootNamespace>LightDarkToggle</RootNamespace>
     <UseWPF>true</UseWPF>
     <!-- Only for the Windows color dialog. -->
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
-    <!-- The app ships as a single exe, so no LightDarkToggle.exe.config. -->
+    <!-- The app ships as a single exe, so no LightDarkModeToggle.exe.config. -->
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Drawn by tools/New-AppIcon.ps1. -->

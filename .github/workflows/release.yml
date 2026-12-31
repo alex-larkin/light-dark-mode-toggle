@@ -48,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: exe
-          path: src/LightDarkToggle/bin/Release/net48/LightDarkToggle.exe
+          path: src/LightDarkToggle/bin/Release/net48/LightDarkModeToggle.exe
           if-no-files-found: error
 
   release:
@@ -63,15 +63,15 @@ jobs:
         with:
           name: exe
 
-      # SignPath signing will go here: it must replace LightDarkToggle.exe with the signed file before
+      # SignPath signing will go here: it must replace LightDarkModeToggle.exe with the signed file before
       # the checksum and the attestation, so that both are for the file that is attached.
 
       - name: Write the checksum
-        run: sha256sum LightDarkToggle.exe > LightDarkToggle.exe.sha256
+        run: sha256sum LightDarkModeToggle.exe > LightDarkModeToggle.exe.sha256
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: LightDarkToggle.exe
+          subject-path: LightDarkModeToggle.exe
 
       - name: Create a draft release
         env:
@@ -79,6 +79,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: >-
-          gh release create "$TAG" LightDarkToggle.exe LightDarkToggle.exe.sha256
+          gh release create "$TAG" LightDarkModeToggle.exe LightDarkModeToggle.exe.sha256
           --draft --verify-tag --title "$TAG" --generate-notes
           --notes "Switches Windows 11 between light and dark mode with a shortcut key, with an optional accent color. It installs for your account only and can be uninstalled from Installed apps. This app is not signed; see the README before downloading."

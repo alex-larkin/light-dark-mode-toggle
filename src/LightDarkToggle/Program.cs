@@ -217,7 +217,7 @@ namespace LightDarkToggle
             try
             {
                 var temporary = Path.GetTempPath();
-                var copy = Path.Combine(temporary, $"LightDarkToggle-uninstall-{Guid.NewGuid():N}.exe");
+                var copy = Path.Combine(temporary, $"LightDarkModeToggle-uninstall-{Guid.NewGuid():N}.exe");
                 File.Copy(RunningExe, copy);
 
                 var arguments = $"--finish-uninstall {Process.GetCurrentProcess().Id}";

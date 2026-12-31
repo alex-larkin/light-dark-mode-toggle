@@ -26,7 +26,7 @@ namespace LightDarkToggle.Tests
             var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
 
             Assert.Equal(Path.Combine(local, @"Programs\LightDarkToggle"), paths.ProgramFolder);
-            Assert.Equal(Path.Combine(local, @"Programs\LightDarkToggle\LightDarkToggle.exe"), paths.ExePath);
+            Assert.Equal(Path.Combine(local, @"Programs\LightDarkToggle\LightDarkModeToggle.exe"), paths.ExePath);
             Assert.Equal(Path.Combine(roaming, @"LightDarkToggle\settings.yaml"), paths.SettingsPath);
             Assert.Equal(Path.Combine(local, "LightDarkToggle"), paths.DataFolder);
             Assert.Equal(Path.Combine(programs, "Light Dark Mode Toggle.lnk"), paths.ToggleShortcut);

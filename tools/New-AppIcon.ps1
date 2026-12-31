@@ -9,7 +9,7 @@ Draws the app's icon file, using the drawing code in the built app.
 Run this after changing the icon design: build, run this script, then build again so that the exe
 carries the new icon. Uses Windows PowerShell 5.1 and shows no prompts.
 .PARAMETER ExePath
-The built LightDarkToggle.exe; the Debug build by default. It is read into memory, so it is not locked.
+The built LightDarkModeToggle.exe; the Debug build by default. It is read into memory, so it is not locked.
 .PARAMETER OutputPath
 The .ico file to write; the project's Assets\app.ico by default.
 .EXAMPLE
@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Stop'
 # Set here, because Windows PowerShell 5.1 leaves $PSScriptRoot empty in parameter defaults.
 $projectFolder = Join-Path -Path $PSScriptRoot -ChildPath '..\src\LightDarkToggle'
 if (-not $ExePath) {
-    $ExePath = Join-Path -Path $projectFolder -ChildPath 'bin\Debug\net48\LightDarkToggle.exe'
+    $ExePath = Join-Path -Path $projectFolder -ChildPath 'bin\Debug\net48\LightDarkModeToggle.exe'
 }
 if (-not $OutputPath) {
     $OutputPath = Join-Path -Path $projectFolder -ChildPath 'Assets\app.ico'

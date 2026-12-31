@@ -22,7 +22,7 @@ namespace LightDarkToggle.UI
             {
                 var dark = isDark();
                 var colors = (ResourceDictionary)Application.LoadComponent(new Uri(
-                    $"/LightDarkToggle;component/UI/Theme.{(dark ? "Dark" : "Light")}.xaml", UriKind.Relative));
+                    $"/LightDarkModeToggle;component/UI/Theme.{(dark ? "Dark" : "Light")}.xaml", UriKind.Relative));
                 var dictionaries = window.Resources.MergedDictionaries;
                 dictionaries.Clear();
                 dictionaries.Add(colors);

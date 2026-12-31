@@ -169,7 +169,7 @@ namespace LightDarkToggle.Tests
 
                 var loaded = probe.ToggleAndListAssemblies(SettingsPath);
 
-                Assert.Contains("LightDarkToggle", loaded);
+                Assert.Contains("LightDarkModeToggle", loaded);
                 Assert.DoesNotContain("PresentationFramework", loaded);
                 Assert.DoesNotContain("PresentationCore", loaded);
                 Assert.DoesNotContain("WindowsBase", loaded);

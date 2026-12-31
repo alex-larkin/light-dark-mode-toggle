@@ -69,7 +69,7 @@ namespace LightDarkToggle.Tests
         public static string MakeExe(string folder, string content)
         {
             Directory.CreateDirectory(folder);
-            var path = Path.Combine(folder, "LightDarkToggle.exe");
+            var path = Path.Combine(folder, "LightDarkModeToggle.exe");
             File.WriteAllText(path, content);
             return path;
         }

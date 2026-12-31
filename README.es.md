@@ -18,7 +18,7 @@ Está hecho para Windows 11. No se ha probado en Windows 10.
 
 ## Descargar e instalar
 
-1. Abra la [página de versiones publicadas](https://github.com/alex-larkin/light-dark-mode-toggle/releases) (la página está en inglés). Debajo de **Assets**, descargue **LightDarkToggle.exe**. Es posible que su navegador retenga el archivo y avise que no se descarga con frecuencia, porque la aplicación es nueva y no está firmada. En Microsoft Edge, haga clic en los tres puntos (**...**) junto a la descarga y elija la opción para conservar el archivo. Si vuelve a preguntar, haga clic en la opción para mostrar más y elija conservarlo de todos modos. Hágalo solo si confía en la fuente. Otros navegadores tienen algo parecido.
+1. Abra la [página de versiones publicadas](https://github.com/alex-larkin/light-dark-mode-toggle/releases) (la página está en inglés). Debajo de **Assets**, descargue **LightDarkModeToggle.exe**. Es posible que su navegador retenga el archivo y avise que no se descarga con frecuencia, porque la aplicación es nueva y no está firmada. En Microsoft Edge, haga clic en los tres puntos (**...**) junto a la descarga y elija la opción para conservar el archivo. Si vuelve a preguntar, haga clic en la opción para mostrar más y elija conservarlo de todos modos. Hágalo solo si confía en la fuente. Otros navegadores tienen algo parecido.
 2. Haga doble clic en el archivo descargado.
 3. Es probable que Windows le muestre una advertencia. Vea [la advertencia más abajo](#la-advertencia-de-windows).
 4. Se abre una ventana. Presione **Probar** para ver el cambio, o **Personalizar...** para elegir un color y las teclas.
@@ -79,7 +79,7 @@ La aplicación agrega además dos claves propias:
 
 | Qué es | Dónde está |
 |---|---|
-| La aplicación | `%LocalAppData%\Programs\LightDarkToggle\LightDarkToggle.exe` |
+| La aplicación | `%LocalAppData%\Programs\LightDarkToggle\LightDarkModeToggle.exe` |
 | Sus opciones | `%AppData%\LightDarkToggle\settings.yaml` |
 | El registro de errores (`log.txt`) y la guía, si la abre | `%LocalAppData%\LightDarkToggle\` |
 | **Light Dark Mode Toggle** (con las teclas de atajo) y **Light Dark Mode Toggle Settings** | Menú Inicio |
@@ -99,7 +99,7 @@ Al desinstalar se quitan la aplicación, sus accesos directos, sus opciones, el 
 - vuelve su color original, **a menos que el color se haya cambiado en la Configuración de Windows después de que la aplicación lo puso por última vez**. En ese caso, ese color no se toca;
 - Windows se queda en el modo claro u oscuro en que está ahora.
 
-Algunos archivos quedan en su carpeta temporal (`%TEMP%`): una guía abierta antes de instalar y la copia de la aplicación que hizo la desinstalación. Esa copia siempre queda. Su nombre es `LightDarkToggle-uninstall-`, seguido de letras y números, y termina en `.exe`. Puede borrar estos archivos.
+Algunos archivos quedan en su carpeta temporal (`%TEMP%`): una guía abierta antes de instalar y la copia de la aplicación que hizo la desinstalación. Esa copia siempre queda. Su nombre es `LightDarkModeToggle-uninstall-`, seguido de letras y números, y termina en `.exe`. Puede borrar estos archivos.
 
 Si la aplicación ya no está pero **Aplicaciones instaladas** todavía la muestra, vuelva a ejecutar el archivo que descargó, haga clic en **Instalar** y luego desinstálela.
 
@@ -133,20 +133,20 @@ El código fuente es público, así que cualquiera puede revisarlo. Usted tambi�
 Una suma de verificación es un código largo que se calcula a partir de un archivo. Si el archivo cambia, el código cambia. Abra **PowerShell** desde el menú Inicio y pegue estas dos líneas:
 
 ```powershell
-Get-FileHash -LiteralPath "$HOME\Downloads\LightDarkToggle.exe" -Algorithm SHA256
-Get-Content -LiteralPath "$HOME\Downloads\LightDarkToggle.exe.sha256"
+Get-FileHash -LiteralPath "$HOME\Downloads\LightDarkModeToggle.exe" -Algorithm SHA256
+Get-Content -LiteralPath "$HOME\Downloads\LightDarkModeToggle.exe.sha256"
 ```
 
-Para la segunda línea, descargue también **LightDarkToggle.exe.sha256** de la misma versión publicada. Los dos códigos largos deben coincidir. No importa si las letras están en mayúsculas o minúsculas.
+Para la segunda línea, descargue también **LightDarkModeToggle.exe.sha256** de la misma versión publicada. Los dos códigos largos deben coincidir. No importa si las letras están en mayúsculas o minúsculas.
 
-Un archivo que haya descargado más de una vez puede tener un número en el nombre, como `LightDarkToggle (1).exe`. En estos comandos, y en el de la sección siguiente, use el nombre del archivo que descargó.
+Un archivo que haya descargado más de una vez puede tener un número en el nombre, como `LightDarkModeToggle (1).exe`. En estos comandos, y en el de la sección siguiente, use el nombre del archivo que descargó.
 
 ### Comprobar dónde se construyó
 
 Cada versión publicada tiene una **atestación**: un registro firmado por GitHub que indica que GitHub construyó el archivo a partir del código de este proyecto. Para comprobarla necesita la [GitHub CLI](https://cli.github.com/), una herramienta de línea de comandos. Inicie sesión con `gh auth login` si se le pide. Luego ejecute:
 
 ```powershell
-gh attestation verify "$HOME\Downloads\LightDarkToggle.exe" --repo alex-larkin/light-dark-mode-toggle
+gh attestation verify "$HOME\Downloads\LightDarkModeToggle.exe" --repo alex-larkin/light-dark-mode-toggle
 ```
 
 Estas comprobaciones muestran de dónde salió el archivo. No demuestran que el código sea inofensivo.
@@ -175,7 +175,7 @@ Texto oficial en inglés: «This program will not transfer any information to ot
 
 | Comando | Qué hace |
 |---|---|
-| `LightDarkToggle.exe` o `--settings` | Abre la ventana. |
+| `LightDarkModeToggle.exe` o `--settings` | Abre la ventana. |
 | `--toggle` | Cambia de modo una vez. |
 | `--install --quiet` | Instala, o actualiza, sin ninguna ventana. |
 | `--uninstall --quiet` | Desinstala sin preguntar. |
@@ -185,7 +185,7 @@ Sin `--quiet`, `--uninstall` pregunta primero. Es lo que usa **Aplicaciones inst
 **Códigos de salida:** `0` si todo salió bien, `1` si falló, `2` si no se reconocen los argumentos. Es un programa de ventanas, así que un script debe esperarlo para obtener el código:
 
 ```powershell
-$run = Start-Process -FilePath ".\LightDarkToggle.exe" -ArgumentList "--install", "--quiet" -Wait -PassThru
+$run = Start-Process -FilePath ".\LightDarkModeToggle.exe" -ArgumentList "--install", "--quiet" -Wait -PassThru
 $run.ExitCode
 ```
 
@@ -198,7 +198,7 @@ $run.ExitCode
 
 Una primera instalación silenciosa usa su color de Windows y Ctrl + Alt + D. Si quedó de antes un archivo de ajustes o el acceso directo de la aplicación en el menú Inicio, conserva esos ajustes o teclas. Una actualización conserva sus ajustes y teclas.
 
-**`--uninstall --quiet` devuelve `0` en cuanto se inicia su copia temporal.** Un script no puede ver un fallo posterior; revise `%LocalAppData%\LightDarkToggle\log.txt`. La copia temporal (`LightDarkToggle-uninstall-*.exe`) siempre queda en `%TEMP%`. Puede borrarla.
+**`--uninstall --quiet` devuelve `0` en cuanto se inicia su copia temporal.** Un script no puede ver un fallo posterior; revise `%LocalAppData%\LightDarkToggle\log.txt`. La copia temporal (`LightDarkModeToggle-uninstall-*.exe`) siempre queda en `%TEMP%`. Puede borrarla.
 
 ## Agregar un idioma
 
@@ -220,7 +220,7 @@ dotnet build --configuration Release
 dotnet test --configuration Release
 ```
 
-La aplicación es un solo archivo: `src\LightDarkToggle\bin\Release\net48\LightDarkToggle.exe`. Las pruebas usan sustitutos y carpetas temporales, así que no cambian su tema.
+La aplicación es un solo archivo: `src\LightDarkToggle\bin\Release\net48\LightDarkModeToggle.exe`. Las pruebas usan sustitutos y carpetas temporales, así que no cambian su tema.
 
 Las guías de `src/LightDarkToggle/Assets/` son copias en PDF de `docs/guide-eng.md` y `docs/guide-spa.md` (A4, una página cada una). Vuelva a generarlas después de editar esos archivos.
 
