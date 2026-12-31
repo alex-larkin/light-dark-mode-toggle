@@ -72,22 +72,22 @@ Good to know:
 
 The app also adds two keys of its own:
 
-- `Software\LightDarkToggle`: a copy of your original settings, made before the first change.
-- `Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkToggle`: the entry in **Installed apps**.
+- `Software\LightDarkModeToggle`: a copy of your original settings, made before the first change.
+- `Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkModeToggle`: the entry in **Installed apps**.
 
 ### Files and shortcuts
 
 | What | Where |
 |---|---|
-| The app | `%LocalAppData%\Programs\LightDarkToggle\LightDarkModeToggle.exe` |
-| Your choices | `%AppData%\LightDarkToggle\settings.yaml` |
-| The error log (`log.txt`) and the guide, if you open it | `%LocalAppData%\LightDarkToggle\` |
+| The app | `%LocalAppData%\Programs\LightDarkModeToggle\LightDarkModeToggle.exe` |
+| Your choices | `%AppData%\LightDarkModeToggle\settings.yaml` |
+| The error log (`log.txt`) and the guide, if you open it | `%LocalAppData%\LightDarkModeToggle\` |
 | **Light Dark Mode Toggle** (with the shortcut keys) and **Light Dark Mode Toggle Settings** | Start menu |
 | **Light Dark Mode Toggle** icon | Desktop |
 
 **Installing replaces a desktop shortcut that is already named "Light Dark Mode Toggle".** The desktop icon is added only when you install. If you delete it, saving or updating does not bring it back.
 
-A guide opened before installing is saved in `%TEMP%\LightDarkToggle\`.
+A guide opened before installing is saved in `%TEMP%\LightDarkModeToggle\`.
 
 ## How to uninstall
 
@@ -195,7 +195,7 @@ $run.ExitCode
 
 A first quiet install uses your Windows color and Ctrl + Alt + D. If a settings file or the app's Start menu shortcut is left from before, it keeps those settings or keys instead. An update keeps your settings and keys.
 
-**`--uninstall --quiet` returns `0` as soon as its temporary copy has started.** A script cannot see a failure after that; look in `%LocalAppData%\LightDarkToggle\log.txt`. The temporary copy (`LightDarkModeToggle-uninstall-*.exe`) always stays in `%TEMP%`. You can delete it.
+**`--uninstall --quiet` returns `0` as soon as its temporary copy has started.** A script cannot see a failure after that; look in `%LocalAppData%\LightDarkModeToggle\log.txt`. The temporary copy (`LightDarkModeToggle-uninstall-*.exe`) always stays in `%TEMP%`. You can delete it.
 
 ## Adding a language
 

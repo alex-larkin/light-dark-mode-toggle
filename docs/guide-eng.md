@@ -27,7 +27,7 @@ It changes Windows' light or dark setting and, as you choose, the accent color. 
 
 **Something else is wrong.** Errors are written to a log file. Press the **Windows key + R**, paste the line below and press **Enter**:
 
-`%LocalAppData%\LightDarkToggle\log.txt`
+`%LocalAppData%\LightDarkModeToggle\log.txt`
 
 If there is no such file, no error has been recorded.
 

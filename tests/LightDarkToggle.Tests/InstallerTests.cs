@@ -329,7 +329,7 @@ namespace LightDarkToggle.Tests
             Assert.Equal(new[] { stranger }, box.Files());
             Assert.False(Directory.Exists(box.Paths.ProgramFolder));
             Assert.False(Directory.Exists(box.Paths.SettingsFolder));
-            Assert.DoesNotContain(box.Windows.Registry.Dump(), line => line.Contains("LightDarkToggle"));
+            Assert.DoesNotContain(box.Windows.Registry.Dump(), line => line.Contains("LightDarkModeToggle"));
             Assert.Empty(box.Log.Errors);
 
             File.Delete(stranger);

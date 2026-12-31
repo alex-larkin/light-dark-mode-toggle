@@ -27,7 +27,7 @@ Cambia el modo claro u oscuro de Windows y, según lo que elija, el color de én
 
 **Ocurre otro problema.** Los errores se anotan en un archivo de registro. Presione la **tecla Windows + R**, pegue la línea siguiente y presione **Entrar**:
 
-`%LocalAppData%\LightDarkToggle\log.txt`
+`%LocalAppData%\LightDarkModeToggle\log.txt`
 
 Si ese archivo no existe, no se ha anotado ningún error.
 

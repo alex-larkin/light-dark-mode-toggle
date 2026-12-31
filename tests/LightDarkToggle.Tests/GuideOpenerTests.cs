@@ -45,7 +45,7 @@ namespace LightDarkToggle.Tests
         public void Writes_the_embedded_pdf(string language) => InTemporaryFolder(temporary =>
         {
             // A folder that is not there yet.
-            var folder = Path.Combine(temporary, "José Núñez", "LightDarkToggle");
+            var folder = Path.Combine(temporary, "José Núñez", "LightDarkModeToggle");
             var opened = new List<string>();
             var opener = new GuideOpener(folder, opened.Add);
             Assert.False(Directory.Exists(folder));

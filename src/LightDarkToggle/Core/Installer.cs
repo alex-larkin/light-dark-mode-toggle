@@ -51,7 +51,7 @@ namespace LightDarkToggle.Core
     /// </summary>
     public sealed class Installer
     {
-        private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkToggle";
+        private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkModeToggle";
         private const string DisplayName = "DisplayName";
         private const string DisplayVersion = "DisplayVersion";
         private const string ToggleArgument = "--toggle";

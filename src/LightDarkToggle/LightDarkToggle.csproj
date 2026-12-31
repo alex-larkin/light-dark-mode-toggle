@@ -8,7 +8,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <!-- The exe is named after the product. The project, namespaces and folders keep the shorter name. -->
+    <!-- The exe is named after the product. The project and namespaces keep the shorter name. -->
     <AssemblyName>LightDarkModeToggle</AssemblyName>
     <RootNamespace>LightDarkToggle</RootNamespace>
     <UseWPF>true</UseWPF>

@@ -52,8 +52,8 @@ strings:
     spa: "Configurando las teclas del atajo. Tiempo restante: {0} s como máximo."
   error_setup_failed:
     context: "Install, Save or Update failed. Do not translate the folder or file name."
-    eng: "Light Dark Mode Toggle could not finish. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
-    spa: "Light Dark Mode Toggle no pudo terminar. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+    eng: "Light Dark Mode Toggle could not finish. Try again. Details are in %LocalAppData%\\LightDarkModeToggle\\log.txt."
+    spa: "Light Dark Mode Toggle no pudo terminar. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkModeToggle\\log.txt."
   error_settings_file:
     context: "Shown above the list of mistakes in the settings file."
     eng: "The settings file has a mistake, so the standard choices are shown. Saving replaces the file."
@@ -100,8 +100,8 @@ strings:
     spa: "Se desinstaló Light Dark Mode Toggle."
   error_uninstall_failed:
     context: "A message box shown when uninstalling failed. Do not translate the folder or file name."
-    eng: "Light Dark Mode Toggle could not be uninstalled. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
-    spa: "No se pudo desinstalar Light Dark Mode Toggle. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+    eng: "Light Dark Mode Toggle could not be uninstalled. Try again. Details are in %LocalAppData%\\LightDarkModeToggle\\log.txt."
+    spa: "No se pudo desinstalar Light Dark Mode Toggle. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkModeToggle\\log.txt."
   error_uninstall_incomplete:
     context: "A message box shown when uninstalling finished but part of the app is still there. Use the names Windows Settings itself shows in that language."
     eng: "Light Dark Mode Toggle could not be removed completely. Uninstall it again from Windows Settings > Apps > Installed apps."
@@ -288,16 +288,16 @@ strings:
     spa: "Archivos"
   details_file_program:
     context: "In the list of changes. Do not translate the folder names."
-    eng: "The app: %LocalAppData%\\Programs\\LightDarkToggle"
-    spa: "La aplicación: %LocalAppData%\\Programs\\LightDarkToggle"
+    eng: "The app: %LocalAppData%\\Programs\\LightDarkModeToggle"
+    spa: "La aplicación: %LocalAppData%\\Programs\\LightDarkModeToggle"
   details_file_settings:
     context: "In the list of changes. Do not translate the folder or file name."
-    eng: "Your choices: %AppData%\\LightDarkToggle\\settings.yaml"
-    spa: "Sus opciones: %AppData%\\LightDarkToggle\\settings.yaml"
+    eng: "Your choices: %AppData%\\LightDarkModeToggle\\settings.yaml"
+    spa: "Sus opciones: %AppData%\\LightDarkModeToggle\\settings.yaml"
   details_file_data:
     context: "In the list of changes. Do not translate the folder or file names."
-    eng: "In %LocalAppData%\\LightDarkToggle: an error log and, if you open it, the guide (guide-eng.pdf). A guide opened before installing goes to %TEMP%\\LightDarkToggle and stays there."
-    spa: "En %LocalAppData%\\LightDarkToggle: un registro de errores y, si la abre, la guía (guide-spa.pdf). Una guía abierta antes de instalar va a %TEMP%\\LightDarkToggle y se queda allí."
+    eng: "In %LocalAppData%\\LightDarkModeToggle: an error log and, if you open it, the guide (guide-eng.pdf). A guide opened before installing goes to %TEMP%\\LightDarkModeToggle and stays there."
+    spa: "En %LocalAppData%\\LightDarkModeToggle: un registro de errores y, si la abre, la guía (guide-spa.pdf). Una guía abierta antes de instalar va a %TEMP%\\LightDarkModeToggle y se queda allí."
   heading_details_shortcuts:
     context: "A heading in the list of changes."
     eng: "Shortcuts and app list"
@@ -344,5 +344,5 @@ strings:
     spa: "Ya está instalada una versión más reciente de Light Dark Mode Toggle. Ahora se abrirán sus ajustes."
   error_window_failed:
     context: "A message box or message after an unexpected problem in the settings window. Do not translate the folder or file name."
-    eng: "Something went wrong in Light Dark Mode Toggle. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
-    spa: "Algo salió mal en Light Dark Mode Toggle. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+    eng: "Something went wrong in Light Dark Mode Toggle. Details are in %LocalAppData%\\LightDarkModeToggle\\log.txt."
+    spa: "Algo salió mal en Light Dark Mode Toggle. Los detalles están en %LocalAppData%\\LightDarkModeToggle\\log.txt."

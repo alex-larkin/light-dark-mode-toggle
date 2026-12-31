@@ -20,7 +20,7 @@ namespace LightDarkToggle.Tests
         public static readonly Rgb Green = new Rgb(0x10, 0x7C, 0x10);
         public static readonly Version Running = new Version(2, 0, 0, 0);
 
-        public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkToggle";
+        public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkModeToggle";
 
         private InstallSandbox(string temporary)
         {

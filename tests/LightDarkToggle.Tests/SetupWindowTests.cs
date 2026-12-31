@@ -828,7 +828,7 @@ namespace LightDarkToggle.Tests
             var texts = Descendants<TextBlock>(Part<Border>(window, "Details")).Select(t => t.Text).ToList();
 
             Assert.Contains(texts, text => text.Contains(name));
-            Assert.Contains(texts, text => text.Contains(@"%TEMP%\LightDarkToggle"));
+            Assert.Contains(texts, text => text.Contains(@"%TEMP%\LightDarkModeToggle"));
             window.Close();
         });
 

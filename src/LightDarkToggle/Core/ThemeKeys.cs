@@ -30,7 +30,7 @@ namespace LightDarkToggle.Core
         private const string ControlPanelDesktop = @"Control Panel\Desktop";
 
         /// <summary>The app's own key: the backup of the original theme and the last color written.</summary>
-        public const string App = @"Software\LightDarkToggle";
+        public const string App = @"Software\LightDarkModeToggle";
 
         public static readonly ThemeValue AppsUseLightTheme = new ThemeValue(Personalize, "AppsUseLightTheme");
         public static readonly ThemeValue SystemUsesLightTheme = new ThemeValue(Personalize, "SystemUsesLightTheme");

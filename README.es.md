@@ -72,22 +72,22 @@ Conviene saber:
 
 La aplicación agrega además dos claves propias:
 
-- `Software\LightDarkToggle`: una copia de su configuración original, hecha antes del primer cambio.
-- `Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkToggle`: la entrada en **Aplicaciones instaladas**.
+- `Software\LightDarkModeToggle`: una copia de su configuración original, hecha antes del primer cambio.
+- `Software\Microsoft\Windows\CurrentVersion\Uninstall\LightDarkModeToggle`: la entrada en **Aplicaciones instaladas**.
 
 ### Archivos y accesos directos
 
 | Qué es | Dónde está |
 |---|---|
-| La aplicación | `%LocalAppData%\Programs\LightDarkToggle\LightDarkModeToggle.exe` |
-| Sus opciones | `%AppData%\LightDarkToggle\settings.yaml` |
-| El registro de errores (`log.txt`) y la guía, si la abre | `%LocalAppData%\LightDarkToggle\` |
+| La aplicación | `%LocalAppData%\Programs\LightDarkModeToggle\LightDarkModeToggle.exe` |
+| Sus opciones | `%AppData%\LightDarkModeToggle\settings.yaml` |
+| El registro de errores (`log.txt`) y la guía, si la abre | `%LocalAppData%\LightDarkModeToggle\` |
 | **Light Dark Mode Toggle** (con las teclas de atajo) y **Light Dark Mode Toggle Settings** | Menú Inicio |
 | Icono **Light Dark Mode Toggle** | Escritorio |
 
 **Al instalar se reemplaza cualquier acceso directo del escritorio que ya se llame «Light Dark Mode Toggle».** El icono del escritorio se agrega solo al instalar. Si lo borra, guardar o actualizar no lo vuelve a crear.
 
-Una guía abierta antes de instalar se guarda en `%TEMP%\LightDarkToggle\`.
+Una guía abierta antes de instalar se guarda en `%TEMP%\LightDarkModeToggle\`.
 
 ## Cómo desinstalar
 
@@ -198,7 +198,7 @@ $run.ExitCode
 
 Una primera instalación silenciosa usa su color de Windows y Ctrl + Alt + D. Si quedó de antes un archivo de ajustes o el acceso directo de la aplicación en el menú Inicio, conserva esos ajustes o teclas. Una actualización conserva sus ajustes y teclas.
 
-**`--uninstall --quiet` devuelve `0` en cuanto se inicia su copia temporal.** Un script no puede ver un fallo posterior; revise `%LocalAppData%\LightDarkToggle\log.txt`. La copia temporal (`LightDarkModeToggle-uninstall-*.exe`) siempre queda en `%TEMP%`. Puede borrarla.
+**`--uninstall --quiet` devuelve `0` en cuanto se inicia su copia temporal.** Un script no puede ver un fallo posterior; revise `%LocalAppData%\LightDarkModeToggle\log.txt`. La copia temporal (`LightDarkModeToggle-uninstall-*.exe`) siempre queda en `%TEMP%`. Puede borrarla.
 
 ## Agregar un idioma
 
