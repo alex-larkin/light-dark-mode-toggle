@@ -52,6 +52,7 @@ namespace LightDarkToggle.UI
             this.model = model;
             DataContext = model;
             InitializeComponent();
+            Title += " v" + model.VersionText;
             WindowTheme.Follow(this, () => model.IsWindowsDark);
             AddSwatches();
             SummaryIcon.Source = IconWriter.Render(IconPixels);

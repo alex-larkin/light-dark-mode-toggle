@@ -104,6 +104,7 @@ namespace LightDarkToggle.UI
             applier = new AccentApplier(theme, store);
             trial = new TrySession(theme, applier, store);
             this.sourceExe = sourceExe;
+            VersionText = running.ToString(3);
             this.log = log;
             this.inTurn = inTurn ?? (action =>
             {
@@ -134,6 +135,9 @@ namespace LightDarkToggle.UI
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public bool IsInstalled => isInstalled;
+
+        /// <summary>The running app's version, such as 2.0.0.</summary>
+        public string VersionText { get; }
 
         /// <summary>The Windows mode now, which the window follows.</summary>
         public bool IsWindowsDark => theme.IsDarkNow;

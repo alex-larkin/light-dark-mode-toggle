@@ -61,6 +61,17 @@ namespace LightDarkToggle.Tests
             window.Close();
         });
 
+        [Theory]
+        [InlineData(English)]
+        [InlineData(Spanish)]
+        public void Title_bar_shows_the_version(string culture) => Run(culture, box =>
+        {
+            var window = Show(Model(box));
+
+            Assert.Equal("Light Dark Mode Toggle v2.0.0", window.Title);
+            window.Close();
+        });
+
         [Fact]
         public void A_broken_binding_would_be_noticed() => Run(English, box =>
         {
