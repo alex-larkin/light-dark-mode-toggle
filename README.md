@@ -48,6 +48,10 @@ Download the new version and double-click it. The button says **Update**. Your c
 - If another shortcut or program already uses your keys, the window asks you to choose others. It cannot always find this.
 - If your shortcut keys do nothing, sign out of Windows and sign in again. That can make them work.
 
+The settings window after installing, here with Ctrl + Alt + E chosen as the shortcut:
+
+<img src="docs/images/settings-eng.png" width="487" alt="The settings window, titled Light Dark Mode Toggle v2.0.0. It has light and dark mode previews, the accent color choices, check boxes for showing the color in each mode, the shortcut Ctrl + Alt + E, links to open the settings file and to uninstall, and the buttons Troubleshooting and README, Try it, and Save.">
+
 ## What it changes on your PC
 
 Everything is for your account only. In the window, **See exactly what changes** shows this list too.
