@@ -12,8 +12,8 @@ namespace LightDarkToggle.Core
     {
         private const string AppFolder = "LightDarkToggle";
         private const string ExeName = "LightDarkToggle.exe";
-        private const string ToggleName = "Light Dark Toggle.lnk";
-        private const string SettingsName = "Light Dark Toggle Settings.lnk";
+        private const string ToggleName = "Light Dark Mode Toggle.lnk";
+        private const string SettingsName = "Light Dark Mode Toggle Settings.lnk";
 
         private InstallPaths(string local, string roaming, string startMenu, string desktop, string temporary)
         {

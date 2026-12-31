@@ -12,8 +12,8 @@ strings:
     spa: «Probar» e «Instalar» cambian de inmediato el tema y los colores de Windows. Instalar también agrega un icono en el escritorio, dos entradas en el menú Inicio y un atajo de teclado. Puede desinstalarlo en cualquier momento.
   label_how_to_uninstall:
     context: The path through Windows Settings; use the names Windows itself shows in that language.
-    eng: "To uninstall: Windows Settings > Apps > Installed apps > Light Dark Toggle > Uninstall."
-    spa: "Para desinstalar: Configuración de Windows > Aplicaciones > Aplicaciones instaladas > Light Dark Toggle > Desinstalar."
+    eng: "To uninstall: Windows Settings > Apps > Installed apps > Light Dark Mode Toggle > Uninstall."
+    spa: "Para desinstalar: Configuración de Windows > Aplicaciones > Aplicaciones instaladas > Light Dark Mode Toggle > Desinstalar."
   button_install:
     context: "The main button of the setup window when the app is not installed yet."
     eng: Install
@@ -52,8 +52,8 @@ strings:
     spa: "Configurando las teclas del atajo. Tiempo restante: {0} s como máximo."
   error_setup_failed:
     context: "Install, Save or Update failed. Do not translate the folder or file name."
-    eng: "Light Dark Toggle could not finish. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
-    spa: "Light Dark Toggle no pudo terminar. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+    eng: "Light Dark Mode Toggle could not finish. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
+    spa: "Light Dark Mode Toggle no pudo terminar. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
   error_settings_file:
     context: "Shown above the list of mistakes in the settings file."
     eng: "The settings file has a mistake, so the standard choices are shown. Saving replaces the file."
@@ -88,36 +88,36 @@ strings:
     spa: "Falta el ajuste «{1}». Agregue una línea con ese nombre, dos puntos y un valor: un color o windows para accent_color, y true o false para los demás."
   error_toggle_failed:
     context: "A message box shown when the shortcut key could not switch the mode. Use the names Windows Settings itself shows in that language."
-    eng: "Light Dark Toggle could not switch between light and dark mode. You can change it in Windows Settings > Personalization > Colors."
-    spa: "Light Dark Toggle no pudo cambiar entre el modo claro y el modo oscuro. Puede cambiarlo en Configuración de Windows > Personalización > Colores."
+    eng: "Light Dark Mode Toggle could not switch between light and dark mode. You can change it in Windows Settings > Personalization > Colors."
+    spa: "Light Dark Mode Toggle no pudo cambiar entre el modo claro y el modo oscuro. Puede cambiarlo en Configuración de Windows > Personalización > Colores."
   confirm_uninstall:
     context: "A yes or no question before the app is uninstalled."
-    eng: "Uninstall Light Dark Toggle?\n\nThis removes its shortcuts, settings and files, and puts your original accent color back. Windows stays in the light or dark mode it is in now."
-    spa: "¿Desea desinstalar Light Dark Toggle?\n\nSe quitarán sus accesos directos, ajustes y archivos, y se restaurará su color de énfasis original. Windows seguirá en el modo claro u oscuro en que está ahora."
+    eng: "Uninstall Light Dark Mode Toggle?\n\nThis removes its shortcuts, settings and files, and puts your original accent color back. Windows stays in the light or dark mode it is in now."
+    spa: "¿Desea desinstalar Light Dark Mode Toggle?\n\nSe quitarán sus accesos directos, ajustes y archivos, y se restaurará su color de énfasis original. Windows seguirá en el modo claro u oscuro en que está ahora."
   message_uninstalled:
     context: "A message box shown when uninstalling has finished."
-    eng: "Light Dark Toggle was uninstalled."
-    spa: "Se desinstaló Light Dark Toggle."
+    eng: "Light Dark Mode Toggle was uninstalled."
+    spa: "Se desinstaló Light Dark Mode Toggle."
   error_uninstall_failed:
     context: "A message box shown when uninstalling failed. Do not translate the folder or file name."
-    eng: "Light Dark Toggle could not be uninstalled. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
-    spa: "No se pudo desinstalar Light Dark Toggle. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+    eng: "Light Dark Mode Toggle could not be uninstalled. Try again. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
+    spa: "No se pudo desinstalar Light Dark Mode Toggle. Inténtelo de nuevo. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
   error_uninstall_incomplete:
     context: "A message box shown when uninstalling finished but part of the app is still there. Use the names Windows Settings itself shows in that language."
-    eng: "Light Dark Toggle could not be removed completely. Uninstall it again from Windows Settings > Apps > Installed apps."
-    spa: "No se pudo quitar Light Dark Toggle por completo. Vuelva a desinstalarlo desde Configuración de Windows > Aplicaciones > Aplicaciones instaladas."
+    eng: "Light Dark Mode Toggle could not be removed completely. Uninstall it again from Windows Settings > Apps > Installed apps."
+    spa: "No se pudo quitar Light Dark Mode Toggle por completo. Vuelva a desinstalarlo desde Configuración de Windows > Aplicaciones > Aplicaciones instaladas."
   error_uninstall_entry:
     context: "A message box shown when the app was removed but Windows still lists it as installed. Use the names Windows Settings itself shows in that language, and the Install button's text."
-    eng: "Light Dark Toggle was removed, but Windows still lists it in Installed apps. To clear that entry, run the app you downloaded again, click \"Install\", and then uninstall it."
-    spa: "Se quitó Light Dark Toggle, pero Windows todavía lo muestra en las aplicaciones instaladas. Para quitar esa entrada, vuelva a ejecutar la aplicación que descargó, haga clic en «Instalar» y luego desinstálela."
+    eng: "Light Dark Mode Toggle was removed, but Windows still lists it in Installed apps. To clear that entry, run the app you downloaded again, click \"Install\", and then uninstall it."
+    spa: "Se quitó Light Dark Mode Toggle, pero Windows todavía lo muestra en las aplicaciones instaladas. Para quitar esa entrada, vuelva a ejecutar la aplicación que descargó, haga clic en «Instalar» y luego desinstálela."
   error_uninstall_colors:
     context: "A message box shown when the app was uninstalled but the colors Windows had before it could not be restored. Use the names Windows Settings itself shows in that language."
-    eng: "Light Dark Toggle was removed, but your original colors could not be put back. You can choose them in Windows Settings > Personalization > Colors."
-    spa: "Se quitó Light Dark Toggle, pero no se pudieron restaurar sus colores originales. Puede elegirlos en Configuración de Windows > Personalización > Colores."
+    eng: "Light Dark Mode Toggle was removed, but your original colors could not be put back. You can choose them in Windows Settings > Personalization > Colors."
+    spa: "Se quitó Light Dark Mode Toggle, pero no se pudieron restaurar sus colores originales. Puede elegirlos en Configuración de Windows > Personalización > Colores."
   error_app_is_open:
     context: "A message box shown when the app's program file is in use, so it cannot be replaced or removed."
-    eng: "Light Dark Toggle is still open. Close it, wait a few seconds and try again."
-    spa: "Light Dark Toggle todavía está abierto. Ciérrelo, espere unos segundos e inténtelo de nuevo."
+    eng: "Light Dark Mode Toggle is still open. Close it, wait a few seconds and try again."
+    spa: "Light Dark Mode Toggle todavía está abierto. Ciérrelo, espere unos segundos e inténtelo de nuevo."
   label_tagline:
     context: "The heading of the small first view."
     eng: "Switch Windows between light and dark with one shortcut"
@@ -210,6 +210,14 @@ strings:
     context: "Replaces the hint beside the box that records the shortcut keys while the box is waiting for them."
     eng: "Waiting: press the keys now."
     spa: "En espera: presione las teclas ahora."
+  hint_keys_recorded:
+    context: "Replaces hint_keys_waiting once keys have been pressed that can be used. {0} is the main button: Install, Save or Update."
+    eng: "You can press different keys, or click \"{0}\"."
+    spa: "Puede presionar otras teclas o hacer clic en «{0}»."
+  hint_keys_press_others:
+    context: "Replaces hint_keys_waiting once keys have been pressed that another program uses. A message says which."
+    eng: "Press different keys."
+    spa: "Presione otras teclas."
   name_hotkey:
     context: "Read aloud by screen readers for the box that records the shortcut keys. {0} is the keys."
     eng: "Keyboard shortcut: {0}"
@@ -243,9 +251,13 @@ strings:
     eng: "\"Try it\" and \"{0}\" change your Windows theme and color settings right away."
     spa: "«Probar» y «{0}» cambian de inmediato el tema y los colores de Windows."
   link_details:
-    context: "A link that shows and hides the list of everything the app changes."
+    context: "A link that shows the list of everything the app changes."
     eng: "See exactly what changes"
     spa: "Ver exactamente qué cambia"
+  link_details_close:
+    context: "Replaces link_details while the list shows. It hides the list."
+    eng: "Close extra details"
+    spa: "Cerrar detalles adicionales"
   heading_details_settings:
     context: "A heading in the list of changes."
     eng: "Windows settings"
@@ -292,16 +304,16 @@ strings:
     spa: "Accesos directos y lista de aplicaciones"
   details_shortcut_toggle:
     context: "In the list of changes. {0} is the shortcut keys."
-    eng: "\"Light Dark Toggle\" in the Start menu, with the keys {0}."
-    spa: "«Light Dark Toggle» en el menú Inicio, con las teclas {0}."
+    eng: "\"Light Dark Mode Toggle\" in the Start menu, with the keys {0}."
+    spa: "«Light Dark Mode Toggle» en el menú Inicio, con las teclas {0}."
   details_shortcut_settings:
     context: "In the list of changes. The quoted name is the same in all languages."
-    eng: "\"Light Dark Toggle Settings\" in the Start menu."
-    spa: "«Light Dark Toggle Settings» en el menú Inicio."
+    eng: "\"Light Dark Mode Toggle Settings\" in the Start menu."
+    spa: "«Light Dark Mode Toggle Settings» en el menú Inicio."
   details_shortcut_desktop:
     context: "In the list of changes."
-    eng: "\"Light Dark Toggle\" on the desktop. Installing replaces a desktop shortcut that already has that name."
-    spa: "«Light Dark Toggle» en el escritorio. Al instalar se reemplaza cualquier acceso directo del escritorio que ya tenga ese nombre."
+    eng: "\"Light Dark Mode Toggle\" on the desktop. Installing replaces a desktop shortcut that already has that name."
+    spa: "«Light Dark Mode Toggle» en el escritorio. Al instalar se reemplaza cualquier acceso directo del escritorio que ya tenga ese nombre."
   details_installed_apps:
     context: "In the list of changes. Use the names Windows Settings itself shows."
     eng: "An entry in Windows Settings > Apps > Installed apps. Everything is for your account only."
@@ -328,9 +340,9 @@ strings:
     spa: "No se pudo abrir la guía. Puede abrir este archivo con una aplicación para PDF: {0}"
   message_newer_installed:
     context: "A message box shown when an older copy of the app is started."
-    eng: "A newer version of Light Dark Toggle is already installed. Its settings will open now."
-    spa: "Ya está instalada una versión más reciente de Light Dark Toggle. Ahora se abrirán sus ajustes."
+    eng: "A newer version of Light Dark Mode Toggle is already installed. Its settings will open now."
+    spa: "Ya está instalada una versión más reciente de Light Dark Mode Toggle. Ahora se abrirán sus ajustes."
   error_window_failed:
     context: "A message box or message after an unexpected problem in the settings window. Do not translate the folder or file name."
-    eng: "Something went wrong in Light Dark Toggle. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
-    spa: "Algo salió mal en Light Dark Toggle. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."
+    eng: "Something went wrong in Light Dark Mode Toggle. Details are in %LocalAppData%\\LightDarkToggle\\log.txt."
+    spa: "Algo salió mal en Light Dark Mode Toggle. Los detalles están en %LocalAppData%\\LightDarkToggle\\log.txt."

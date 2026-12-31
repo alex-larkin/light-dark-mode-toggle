@@ -63,7 +63,7 @@ namespace LightDarkToggle.Tests
 
             object? Value(string name) => box.Windows.Registry.Value(UninstallKey, name);
             var exe = box.Paths.ExePath;
-            Assert.Equal("Light Dark Toggle", Value("DisplayName"));
+            Assert.Equal("Light Dark Mode Toggle", Value("DisplayName"));
             Assert.Equal("2.0.0", Value("DisplayVersion"));
             Assert.Equal(exe, Value("DisplayIcon"));
             Assert.Equal("SIL Global", Value("Publisher"));

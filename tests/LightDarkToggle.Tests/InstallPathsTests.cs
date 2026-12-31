@@ -29,8 +29,8 @@ namespace LightDarkToggle.Tests
             Assert.Equal(Path.Combine(local, @"Programs\LightDarkToggle\LightDarkToggle.exe"), paths.ExePath);
             Assert.Equal(Path.Combine(roaming, @"LightDarkToggle\settings.yaml"), paths.SettingsPath);
             Assert.Equal(Path.Combine(local, "LightDarkToggle"), paths.DataFolder);
-            Assert.Equal(Path.Combine(programs, "Light Dark Toggle.lnk"), paths.ToggleShortcut);
-            Assert.Equal(Path.Combine(programs, "Light Dark Toggle Settings.lnk"), paths.SettingsShortcut);
+            Assert.Equal(Path.Combine(programs, "Light Dark Mode Toggle.lnk"), paths.ToggleShortcut);
+            Assert.Equal(Path.Combine(programs, "Light Dark Mode Toggle Settings.lnk"), paths.SettingsShortcut);
         }
 
         // A missing Desktop or Start menu folder must not stop a toggle.

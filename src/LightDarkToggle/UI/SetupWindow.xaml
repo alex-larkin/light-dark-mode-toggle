@@ -7,7 +7,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="clr-namespace:LightDarkToggle.UI"
-    Title="Light Dark Toggle" Width="500" SizeToContent="Height" ResizeMode="CanMinimize"
+    Title="Light Dark Mode Toggle" Width="500" SizeToContent="Height" ResizeMode="CanMinimize"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
     FontFamily="Segoe UI" FontSize="14"
     Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}">

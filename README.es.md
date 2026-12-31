@@ -1,4 +1,4 @@
-# Light Dark Toggle
+# Light Dark Mode Toggle
 
 _README escrito por Claude (Claude Sonnet 5.6) el 29 de diciembre de 2026, para Alex Larkin. Código escrito por Claude (Claude Sonnet 5.6) el 28 y 29 de diciembre de 2026._
 _Copyright © 2026 SIL Global. SPDX-License-Identifier: MIT_
@@ -7,7 +7,7 @@ _Copyright © 2026 SIL Global. SPDX-License-Identifier: MIT_
 
 Cambie Windows 11 entre el modo claro y el modo oscuro con un solo atajo de teclado. También puede elegir un color para la barra de tareas y las barras de título.
 
-<img src="docs/images/compact-light-spa-200.png" width="486" alt="La ventana de instalación de Light Dark Toggle. Muestra una vista previa del modo claro y otra del modo oscuro, el color, el icono del escritorio y el atajo Ctrl + Alt + D. Abajo están los botones Personalizar, Probar, Instalar y Solución de problemas y LÉAME.">
+<img src="docs/images/compact-light-spa-200.png" width="486" alt="La ventana de instalación de Light Dark Mode Toggle. Muestra una vista previa del modo claro y otra del modo oscuro, el color, el icono del escritorio y el atajo Ctrl + Alt + D. Abajo están los botones Personalizar, Probar, Instalar y Solución de problemas y LÉAME.">
 
 - Presione **Ctrl + Alt + D** (o las teclas que elija) para cambiar de modo.
 - Elija un color o conserve el que Windows ya usa.
@@ -42,8 +42,8 @@ Descargue la versión nueva y haga doble clic en ella. El botón dice **Actualiz
 
 ## Cómo se usa
 
-- Para cambiar de modo, presione las teclas de atajo o haga doble clic en el icono **Light Dark Toggle**.
-- Para cambiar el color o las teclas, abra **Light Dark Toggle Settings** desde el menú Inicio. Elija sus opciones y haga clic en **Guardar**.
+- Para cambiar de modo, presione las teclas de atajo o haga doble clic en el icono **Light Dark Mode Toggle**.
+- Para cambiar el color o las teclas, abra **Light Dark Mode Toggle Settings** desde el menú Inicio. Elija sus opciones y haga clic en **Guardar**.
 - Un atajo necesita al menos dos de las teclas Ctrl, Alt y Mayús, junto con una letra, un número o de F1 a F11.
 - Si otro acceso directo u otro programa ya usa sus teclas, la ventana le pide que elija otras. No siempre puede detectarlo.
 - Si las teclas de atajo no hacen nada, cierre la sesión de Windows y vuelva a iniciarla. Eso puede hacer que funcionen.
@@ -82,16 +82,16 @@ La aplicación agrega además dos claves propias:
 | La aplicación | `%LocalAppData%\Programs\LightDarkToggle\LightDarkToggle.exe` |
 | Sus opciones | `%AppData%\LightDarkToggle\settings.yaml` |
 | El registro de errores (`log.txt`) y la guía, si la abre | `%LocalAppData%\LightDarkToggle\` |
-| **Light Dark Toggle** (con las teclas de atajo) y **Light Dark Toggle Settings** | Menú Inicio |
-| Icono **Light Dark Toggle** | Escritorio |
+| **Light Dark Mode Toggle** (con las teclas de atajo) y **Light Dark Mode Toggle Settings** | Menú Inicio |
+| Icono **Light Dark Mode Toggle** | Escritorio |
 
-**Al instalar se reemplaza cualquier acceso directo del escritorio que ya se llame «Light Dark Toggle».** El icono del escritorio se agrega solo al instalar. Si lo borra, guardar o actualizar no lo vuelve a crear.
+**Al instalar se reemplaza cualquier acceso directo del escritorio que ya se llame «Light Dark Mode Toggle».** El icono del escritorio se agrega solo al instalar. Si lo borra, guardar o actualizar no lo vuelve a crear.
 
 Una guía abierta antes de instalar se guarda en `%TEMP%\LightDarkToggle\`.
 
 ## Cómo desinstalar
 
-Abra **Configuración > Aplicaciones > Aplicaciones instaladas** en Windows, busque **Light Dark Toggle** y elija **Desinstalar**. O haga clic en **Desinstalar...** en la ventana de ajustes de la aplicación. Si tiene la guía abierta en una aplicación para PDF, ciérrela antes.
+Abra **Configuración > Aplicaciones > Aplicaciones instaladas** en Windows, busque **Light Dark Mode Toggle** y elija **Desinstalar**. O haga clic en **Desinstalar...** en la ventana de ajustes de la aplicación. Si tiene la guía abierta en una aplicación para PDF, ciérrela antes.
 
 Al desinstalar se quitan la aplicación, sus accesos directos, sus opciones, el registro de errores y la guía. Además:
 

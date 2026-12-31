@@ -7,6 +7,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LightDarkToggle.Core;
@@ -55,6 +56,9 @@ namespace LightDarkToggle.Tests
                     Picture(
                         folder, $"keys-waiting-{theme}-{language}", culture, dark,
                         model => model.IsExpanded = true, waitForKeys: true);
+                    Picture(
+                        folder, $"keys-pressed-{theme}-{language}", culture, dark,
+                        model => model.IsExpanded = true, waitForKeys: true, pressKeys: true);
                     Picture(folder, $"full-{theme}-{language}", culture, dark, model => model.IsExpanded = true);
                     Picture(
                         folder, $"details-{theme}-{language}", culture, dark, model => model.IsExpanded = true,
@@ -87,7 +91,7 @@ namespace LightDarkToggle.Tests
         private static void Picture(
             string folder, string name, string culture, bool dark, Action<SetupViewModel>? before = null,
             double height = 2000, bool install = false, Action<SetupViewModel>? after = null, bool taken = false, bool details = false,
-            bool waitForKeys = false) =>
+            bool waitForKeys = false, bool pressKeys = false) =>
             Run(culture, box =>
             {
                 Dark(box, dark);
@@ -107,6 +111,12 @@ namespace LightDarkToggle.Tests
                 if (waitForKeys)
                 {
                     Assert.True(Part<HotKeyBox>(window, "Keys").Focus());
+                    Pump();
+                }
+
+                if (pressKeys)
+                {
+                    Assert.True(Part<HotKeyBox>(window, "Keys").Press(Key.J, ModifierKeys.Control | ModifierKeys.Alt));
                     Pump();
                 }
 

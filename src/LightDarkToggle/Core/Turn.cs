@@ -33,7 +33,7 @@ namespace LightDarkToggle.Core
             {
                 if (!mutex.WaitOne(wait))
                 {
-                    log.Error("Light Dark Toggle was still busy, so this did nothing.");
+                    log.Error("Light Dark Mode Toggle was still busy, so this did nothing.");
                     return false;
                 }
             }

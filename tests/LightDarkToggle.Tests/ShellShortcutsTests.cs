@@ -23,8 +23,8 @@ namespace LightDarkToggle.Tests
             Directory.CreateDirectory(folder);
             var written = new Shortcut
             {
-                Path = Path.Combine(folder, "Light Dark Toggle.lnk"),
-                Target = Path.Combine(folder, "Light Dark Toggle ñ.exe"),
+                Path = Path.Combine(folder, "Light Dark Mode Toggle.lnk"),
+                Target = Path.Combine(folder, "Light Dark Mode Toggle ñ.exe"),
                 Arguments = "--toggle",
                 IconPath = Path.Combine(folder, "icon-E81123.ico"),
                 Description = "Cambiar entre claro y oscuro (José)",

@@ -82,7 +82,7 @@ namespace LightDarkToggle.Tests
             var exe = typeof(IconWriter).Assembly.Location;
 
             Assert.Equal("LightDarkToggle.exe", Path.GetFileName(exe));
-            Assert.Equal("Light Dark Toggle", FileVersionInfo.GetVersionInfo(exe).FileDescription);
+            Assert.Equal("Light Dark Mode Toggle", FileVersionInfo.GetVersionInfo(exe).FileDescription);
         }
 
         [Fact]

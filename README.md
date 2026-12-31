@@ -1,4 +1,4 @@
-# Light Dark Toggle
+# Light Dark Mode Toggle
 
 _README written by Claude (Claude Sonnet 5.6) on 29 Dec, 2026, for Alex Larkin. Code written by Claude (Claude Sonnet 5.6) on 28 and 29 Dec, 2026._
 _Copyright © 2026 SIL Global. SPDX-License-Identifier: MIT_
@@ -7,7 +7,7 @@ _Copyright © 2026 SIL Global. SPDX-License-Identifier: MIT_
 
 Switch Windows 11 between light mode and dark mode with one shortcut key. You can also choose a color for the taskbar and title bars.
 
-<img src="docs/images/compact-light-eng-200.png" width="486" alt="The Light Dark Toggle setup window. It shows a light mode preview and a dark mode preview, the color, the desktop icon and the shortcut Ctrl + Alt + D. Below are the buttons Customize, Try it, Install, and Troubleshooting and README.">
+<img src="docs/images/compact-light-eng-200.png" width="486" alt="The Light Dark Mode Toggle setup window. It shows a light mode preview and a dark mode preview, the color, the desktop icon and the shortcut Ctrl + Alt + D. Below are the buttons Customize, Try it, Install, and Troubleshooting and README.">
 
 - Press **Ctrl + Alt + D** (or keys you choose) to switch.
 - Pick a color, or keep the color Windows already uses.
@@ -42,8 +42,8 @@ Download the new version and double-click it. The button says **Update**. Your c
 
 ## Using it
 
-- Press your shortcut keys, or double-click the **Light Dark Toggle** icon, to switch.
-- To change the color or keys, open **Light Dark Toggle Settings** from the Start menu. Make your choices and click **Save**.
+- Press your shortcut keys, or double-click the **Light Dark Mode Toggle** icon, to switch.
+- To change the color or keys, open **Light Dark Mode Toggle Settings** from the Start menu. Make your choices and click **Save**.
 - A shortcut needs at least two of Ctrl, Alt and Shift, with a letter, a number or F1 to F11.
 - If another shortcut or program already uses your keys, the window asks you to choose others. It cannot always find this.
 - If your shortcut keys do nothing, sign out of Windows and sign in again. That can make them work.
@@ -82,16 +82,16 @@ The app also adds two keys of its own:
 | The app | `%LocalAppData%\Programs\LightDarkToggle\LightDarkToggle.exe` |
 | Your choices | `%AppData%\LightDarkToggle\settings.yaml` |
 | The error log (`log.txt`) and the guide, if you open it | `%LocalAppData%\LightDarkToggle\` |
-| **Light Dark Toggle** (with the shortcut keys) and **Light Dark Toggle Settings** | Start menu |
-| **Light Dark Toggle** icon | Desktop |
+| **Light Dark Mode Toggle** (with the shortcut keys) and **Light Dark Mode Toggle Settings** | Start menu |
+| **Light Dark Mode Toggle** icon | Desktop |
 
-**Installing replaces a desktop shortcut that is already named "Light Dark Toggle".** The desktop icon is added only when you install. If you delete it, saving or updating does not bring it back.
+**Installing replaces a desktop shortcut that is already named "Light Dark Mode Toggle".** The desktop icon is added only when you install. If you delete it, saving or updating does not bring it back.
 
 A guide opened before installing is saved in `%TEMP%\LightDarkToggle\`.
 
 ## How to uninstall
 
-Open Windows **Settings > Apps > Installed apps**, find **Light Dark Toggle** and choose **Uninstall**. Or click **Uninstall...** in the app's settings window. If the guide is open in a PDF app, close it first.
+Open Windows **Settings > Apps > Installed apps**, find **Light Dark Mode Toggle** and choose **Uninstall**. Or click **Uninstall...** in the app's settings window. If the guide is open in a PDF app, close it first.
 
 Uninstalling removes the app, its shortcuts, your choices, the log and the guide. It also:
 

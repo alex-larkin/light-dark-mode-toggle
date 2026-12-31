@@ -41,6 +41,9 @@ namespace LightDarkToggle.UI
         private bool closeWhenDone;
         private double? workAreaHeight;
 
+        // Whether the key box has recorded keys since it got the focus.
+        private bool keysRecorded;
+
         // True while the choices are being set from the model, so that this is not taken for a click.
         private bool syncing;
 
@@ -61,12 +64,16 @@ namespace LightDarkToggle.UI
             Keys.Recorded += (_, key) =>
             {
                 KeyHint.Visibility = Visibility.Collapsed;
+                keysRecorded = true;
                 model.SetHotKey(key);
             };
             Keys.Refused += (_, __) => ShowKeyHint();
             Keys.LostKeyboardFocus += (_, __) => KeyHint.Visibility = Visibility.Collapsed;
-            Keys.IsKeyboardFocusedChanged += (_, e) =>
-                KeyPrompt.Text = Text.Get((bool)e.NewValue ? "hint_keys_waiting" : "hint_keys_press");
+            Keys.IsKeyboardFocusedChanged += (_, __) =>
+            {
+                keysRecorded = false;
+                RefreshKeyPrompt();
+            };
             Customize.Click += (_, __) => Expand(true, ShowLess);
             ShowLess.Click += (_, __) => Expand(false, Customize);
             SeeDetails.Click += (_, __) => ToggleDetails();
@@ -236,6 +243,7 @@ namespace LightDarkToggle.UI
             Show(ShowLess, expanded && !installed);
             Show(InstalledLinks, installed);
             Show(Details, model.ShowDetails);
+            SeeDetails.Content = Text.Get(model.ShowDetails ? "link_details_close" : "link_details");
 
             var primary = Text.Get(model.PrimaryButtonId);
             Primary.Content = primary;
@@ -252,12 +260,20 @@ namespace LightDarkToggle.UI
             Keys.Content = model.HotKeyText;
             AutomationProperties.SetName(Keys, Text.Get("name_hotkey", model.HotKeyText));
             DetailsToggle.Text = Text.Get("details_shortcut_toggle", model.HotKeyText);
+            RefreshKeyPrompt();
             Show(KeyNote, model.KeyNote != null);
             AnnounceKeyNote();
 
             RefreshMessage();
             RefreshWork();
         }
+
+        // The box keeps taking keys while it has the focus, so the prompt says what can be done next.
+        private void RefreshKeyPrompt() => KeyPrompt.Text =
+            !Keys.IsKeyboardFocused ? Text.Get("hint_keys_press")
+            : !keysRecorded ? Text.Get("hint_keys_waiting")
+            : model.KeysAreTaken() ? Text.Get("hint_keys_press_others")
+            : Text.Get("hint_keys_recorded", Text.Get(model.PrimaryButtonId));
 
         // While Install, Save or Update is at work, nothing that changes something can be used.
         private void RefreshWork()

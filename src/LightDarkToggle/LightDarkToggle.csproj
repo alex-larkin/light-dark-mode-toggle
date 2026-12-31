@@ -21,8 +21,8 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Version>2.0.0</Version>
     <!-- The exe's file description, which Task Manager and Windows' warnings show. -->
-    <AssemblyTitle>Light Dark Toggle</AssemblyTitle>
-    <Product>Light Dark Toggle</Product>
+    <AssemblyTitle>Light Dark Mode Toggle</AssemblyTitle>
+    <Product>Light Dark Mode Toggle</Product>
     <Company>SIL Global</Company>
     <Copyright>Copyright © 2026 SIL Global</Copyright>
   </PropertyGroup>

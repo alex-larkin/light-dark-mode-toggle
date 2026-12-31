@@ -628,7 +628,7 @@ namespace LightDarkToggle.Core
             var command = $"\"{paths.ExePath}\" --uninstall";
             var values = new[]
             {
-                (Name: DisplayName, Entry: Text("Light Dark Toggle")),
+                (Name: DisplayName, Entry: Text("Light Dark Mode Toggle")),
                 (Name: DisplayVersion, Entry: Text(version.ToString())),
                 (Name: "DisplayIcon", Entry: Text(paths.ExePath)),
                 (Name: "Publisher", Entry: Text("SIL Global")),

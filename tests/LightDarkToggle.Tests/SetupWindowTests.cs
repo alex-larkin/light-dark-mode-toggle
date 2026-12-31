@@ -272,15 +272,18 @@ namespace LightDarkToggle.Tests
             var details = Part<FrameworkElement>(window, "Details");
             var scroller = Part<ScrollViewer>(window, "Scroller");
             Assert.False(details.IsVisible);
+            Assert.Equal("See exactly what changes", Part<Button>(window, "SeeDetails").Content);
 
             Click(Part<Button>(window, "SeeDetails"));
 
             Assert.True(details.IsVisible);
+            Assert.Equal("Close extra details", Part<Button>(window, "SeeDetails").Content);
             Assert.InRange(details.TranslatePoint(new Point(0, 0), scroller).Y, -1, 1);
 
             Click(Part<Button>(window, "SeeDetails"));
 
             Assert.False(details.IsVisible);
+            Assert.Equal("See exactly what changes", Part<Button>(window, "SeeDetails").Content);
             window.Close();
         });
 
@@ -471,6 +474,55 @@ namespace LightDarkToggle.Tests
 
             Assert.False(mark!.IsVisible);
             Assert.DoesNotContain(Descendants<TextBlock>(window), t => t.Text == Text.Get("hint_keys_waiting"));
+            window.Close();
+        });
+
+        [Theory]
+        [InlineData(false, "Install")]
+        [InlineData(true, "Save")]
+        public void Once_keys_are_pressed_the_prompt_says_what_to_do_next(bool installed, string button) => Run(English, box =>
+        {
+            if (installed)
+            {
+                Install(box, InstallSandbox.Blue);
+            }
+
+            var probe = new FakeHotKeyProbe();
+            var model = Model(box, probe);
+            var window = Show(model);
+            model.IsExpanded = true;
+            Pump();
+            var keys = Part<HotKeyBox>(window, "Keys");
+            var prompt = Part<TextBlock>(window, "KeyPrompt");
+            var next = $"You can press different keys, or click \"{button}\".";
+            keys.Focus();
+            Pump();
+            Assert.Equal(Text.Get("hint_keys_waiting"), prompt.Text);
+
+            // Not a shortcut, so it is still waiting.
+            Assert.True(keys.Press(Key.J, ModifierKeys.Control));
+            Assert.Equal(Text.Get("hint_keys_waiting"), prompt.Text);
+
+            Assert.True(keys.Press(Key.J, ModifierKeys.Control | ModifierKeys.Alt));
+            Assert.Equal(next, prompt.Text);
+
+            // Taken keys cannot be saved, so it must not suggest that.
+            probe.UsedBy = "Mi Programa";
+            Assert.True(keys.Press(Key.K, ModifierKeys.Control | ModifierKeys.Alt));
+            Assert.Equal(Text.Get("hint_keys_press_others"), prompt.Text);
+
+            probe.UsedBy = null;
+            Assert.True(keys.Press(Key.L, ModifierKeys.Control | ModifierKeys.Alt));
+            Assert.Equal(next, prompt.Text);
+
+            Part<Button>(window, "TryButton").Focus();
+            Pump();
+            Assert.Equal(Text.Get("hint_keys_press"), prompt.Text);
+
+            // Clicked again, it waits again.
+            keys.Focus();
+            Pump();
+            Assert.Equal(Text.Get("hint_keys_waiting"), prompt.Text);
             window.Close();
         });
 

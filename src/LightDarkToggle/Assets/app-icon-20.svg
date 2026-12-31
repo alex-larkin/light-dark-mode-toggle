@@ -9,7 +9,7 @@
   UI/IconWriter.cs. Change both if the design changes.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20" height="20" viewBox="0 0 20 20">
-  <title>Light Dark Toggle, 20 pixels</title>
+  <title>Light Dark Mode Toggle, 20 pixels</title>
   <defs>
     <clipPath id="lower-left"><path d="M0 0 L0 20 L20 20 Z"/></clipPath>
     <clipPath id="upper-right"><path d="M0 0 L20 0 L20 20 Z"/></clipPath>
